@@ -25,6 +25,7 @@
 - New: **answer training** — one task at a time for a training goal (from the profile or your own): answer, get marked
   like the teacher with what is missing and a hint, rework until full marks; a model answer only from the third try.
   The round is noted in the profile.
+- Fixed: with many open tabs the right panel / dock no longer gets pushed out of the window (layouts with the panels beside the work area, e.g. Focus, Proton, Custom).
 
 ## 1.18.0 — 2026-11-25
 - New: **vocabulary from images** — in a deck's "Paste a list …" dialog, "Read from image …" picks one or more photos or
