@@ -209,6 +209,25 @@ pub fn write_new(root: &str, dir: &str, name: &str, text: &str) -> Result<String
     Ok(p.to_string_lossy().into_owned())
 }
 
+/// Writes a teacher profile of the Test-Coach over its last version — the one kind of file Plan Studio replaces: only a
+/// Markdown file right inside a folder "Test-Coach" of the school folder. The version before is kept next to it as
+/// ".<name>.bak" (hidden), and the new one is written to a temporary file first, so a profile is never half written.
+pub fn write_profile(root: &str, path: &str, text: &str) -> Result<String, String> {
+    let p = inside(root, path)?;
+    let name = valid_name(&p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())?;
+    let dir = p.parent().ok_or("no folder")?.to_path_buf();
+    if dir.file_name().map_or(true, |n| n != "Test-Coach") || !name.to_lowercase().ends_with(".md") || name.starts_with('.') {
+        return Err(format!("Only a profile in a Test-Coach folder can be replaced: {path}"));
+    }
+    if text.trim().is_empty() { return Err("empty profile".into()); }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    if p.is_file() { std::fs::copy(&p, dir.join(format!(".{name}.bak"))).map_err(|e| e.to_string())?; }
+    let tmp = dir.join(format!(".{name}.tmp"));
+    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
+    Ok(p.to_string_lossy().into_owned())
+}
+
 /// The start of a text file for the preview (at most 200 KB, as text).
 pub fn read_text(root: &str, path: &str) -> Result<String, String> {
     use std::io::Read;
@@ -282,6 +301,9 @@ pub fn files_write(root: String, dir: String, name: String, text: String) -> Res
 
 #[tauri::command]
 pub fn files_text(root: String, path: String) -> Result<String, String> { read_text(&root, &path) }
+
+#[tauri::command]
+pub fn files_write_profile(root: String, path: String, text: String) -> Result<String, String> { write_profile(&root, &path, &text) }
 
 /// Into the system's trash. The answer is what `files_untrash` needs to bring it back.
 #[tauri::command]
@@ -376,6 +398,31 @@ mod tests {
         let got = import(&root, &[out.join("Foto.jpg").to_string_lossy().into_owned()], "").unwrap();
         assert!(Path::new(&got[0]).exists() && out.join("Foto.jpg").exists());
         let _ = std::fs::remove_dir_all(out);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn replaces_only_coach_profiles() {
+        let d = tmp("coach");
+        let root = d.to_string_lossy().into_owned();
+        let prof = d.join("Bio/Test-Coach/Frau Weber.md");
+        let p = write_profile(&root, &prof.to_string_lossy(), "# v1").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "# v1");
+        assert!(!d.join("Bio/Test-Coach/.Frau Weber.md.bak").exists(), "no backup of nothing");
+        write_profile(&root, "Bio/Test-Coach/Frau Weber.md", "# v2").unwrap();
+        assert_eq!(std::fs::read_to_string(&prof).unwrap(), "# v2");
+        assert_eq!(std::fs::read_to_string(d.join("Bio/Test-Coach/.Frau Weber.md.bak")).unwrap(), "# v1", "the version before is kept");
+        assert!(!d.join("Bio/Test-Coach/.Frau Weber.md.tmp").exists());
+        assert!(list(&root, &d.join("Bio/Test-Coach").to_string_lossy()).unwrap().iter().all(|e| !e.name.starts_with('.')), "backup is hidden");
+        // Anything else is never replaced.
+        std::fs::write(d.join("Bio/Notizen.md"), "mine").unwrap();
+        assert!(write_profile(&root, "Bio/Notizen.md", "x").is_err());
+        assert!(write_profile(&root, "Bio/Test-Coach/Tests/a.md", "x").is_err(), "only right inside Test-Coach");
+        assert!(write_profile(&root, "Bio/Test-Coach/Bild.png", "x").is_err());
+        assert!(write_profile(&root, "Bio/Test-Coach/.x.md", "x").is_err());
+        assert!(write_profile(&root, "Bio/Test-Coach/Leer.md", "  ").is_err());
+        assert!(write_profile(&root, "/elsewhere/Test-Coach/a.md", "x").is_err());
+        assert_eq!(std::fs::read_to_string(d.join("Bio/Notizen.md")).unwrap(), "mine");
         let _ = std::fs::remove_dir_all(d);
     }
 

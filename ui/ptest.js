@@ -3,8 +3,10 @@
    multiple-choice questions, answers to type (checked like in practising) and open questions (Claude's model answer;
    you give yourself the points). The result shows the points, the percent and the grade it would roughly be; every try
    is kept with the test, and the time counts as learned for the subject.
-   Kept in plan.tests: {id, event, deck, subject, title, source: 'ai'|'cards', made, minutes, questions: [{kind: 'choice'|'write'|'open',
-   q, options, answer, points, explain}], tries: [{at, points, max}]}. Loaded before app.js: uses its globals only when called. */
+   Tests made by the Test-Coach (coach.js) in a teacher's style also have `coach` (the profile), `header` and `topic`;
+   after handing one in, Claude can mark it like that teacher (points and comments per question, grade, coach notes).
+   Kept in plan.tests: {id, event, deck, subject, title, source: 'ai'|'cards'|'coach', made, minutes, questions: [{kind: 'choice'|'write'|'open',
+   q, options, answer, points, explain}], tries: [{at, points, max, grade}]}. Loaded before app.js: uses its globals only when called. */
 'use strict';
 const PTest = (() => {
   let cur = null;   // the test being taken: {id, answers: {}, self: {}, checked, started, tryAt}
@@ -114,28 +116,32 @@ const PTest = (() => {
   function draw() {
     const x = testOf(cur && cur.id); if (!x) { cur = null; return; }
     const max = maxOf(x), done = cur.checked;
+    const prof = x.coach && typeof Coach !== 'undefined' ? Coach.profileOf(x.coach) : null, marks = cur.marks || null, busyMark = AI.running('coach:correct');
     const qHtml = (q, i) => {
-      const a = cur.answers[q.id], p = done ? pointsOf(q) : null;
+      const a = cur.answers[q.id], p = done ? pointsOf(q) : null, m = marks && marks.marks[q.id];
       let body = '';
       if (q.kind === 'choice') body = `<div class="choices">${q.options.map((o, j) => `<button class="choice${done ? j === q.answer ? ' right' : j === a ? ' wrong' : '' : j === a ? ' on' : ''}" data-pt-pick="${q.id}|${j}"${done ? ' disabled' : ''}><kbd>${'ABCDEFGH'[j] || j + 1}</kbd><span>${esc(o)}</span></button>`).join('')}</div>`;
       else if (q.kind === 'write') body = done ? `<div class="fl-typed ${p ? 'right' : 'wrong'}">${esc(a || '—')}</div>${p && normAnswer(a) === normAnswer(q.answer) ? '' : `<div class="pt-ans">${esc(q.answer)}</div>`}`
         : `<input class="field-in pt-in" data-pt-in="${q.id}" autocomplete="off" spellcheck="false" value="${esc(a || '')}" placeholder="${esc(t('learn.typePh'))}">`;
       else body = done ? `<div class="pt-mine">${esc(a || '—')}</div><div class="meta">${esc(t('pt.model'))}</div><div class="pt-ans">${esc(q.answer)}</div>
-          <div class="pt-self"><span class="meta">${esc(t('pt.self'))}</span>${[0, 0.5, 1].map(f => `<button class="btn-sm${cur.self[q.id] === f ? ' primary' : ''}" data-pt-self="${q.id}|${f}">${esc(t('pt.self.' + f))}</button>`).join('')}</div>`
+          ${m && m.points != null ? '' : `<div class="pt-self"><span class="meta">${esc(t('pt.self'))}</span>${[0, 0.5, 1].map(f => `<button class="btn-sm${cur.self[q.id] === f ? ' primary' : ''}" data-pt-self="${q.id}|${f}">${esc(t('pt.self.' + f))}</button>`).join('')}</div>`}`
         : `<textarea class="pt-in" data-pt-in="${q.id}" rows="3" placeholder="${esc(t('pt.openPh'))}">${esc(a || '')}</textarea>`;
-      return `<div class="pt-q${done ? p >= q.points ? ' right' : p > 0 ? ' half' : ' wrong' : ''}"><div class="pt-head"><b>${i + 1}.</b><span class="grow">${esc(q.q)}</span>
+      return `<div class="pt-q${done ? p >= q.points ? ' right' : p > 0 ? ' half' : ' wrong' : ''}"><div class="pt-head">${x.coach && /^\s*\d/.test(q.q) ? '' : `<b>${i + 1}.</b>`}<span class="grow">${esc(q.q)}</span>
         <span class="badge">${done ? `${num(p)} / ` : ''}${esc(t(q.points === 1 ? 'pt.point' : 'pt.points', {n: q.points}))}</span></div>
-        ${q.hint ? `<div class="meta">${esc(q.hint)}</div>` : ''}${body}${done && q.explain ? `<div class="meta pt-explain">${esc(q.explain)}</div>` : ''}</div>`;
+        ${q.hint ? `<div class="meta">${esc(q.hint)}</div>` : ''}${body}${m && m.comment ? `<div class="pt-red">${esc(m.comment)}</div>` : ''}${done && q.explain ? `<div class="meta pt-explain">${esc(q.explain)}</div>` : ''}</div>`;
     };
     const got = done ? total(x) : 0, pct = max ? got / max * 100 : 0, unmarked = x.questions.filter(q => q.kind === 'open' && cur.self[q.id] == null).length;
-    const result = done ? `<div class="pt-result"><b>${esc(t('pt.result', {got: num(got), max}))}</b><span class="badge">${Math.round(pct)} %</span><span class="badge ok">${esc(t('pt.grade', {g: gradeOf(pct)}))}</span>
-        ${unmarked ? `<span class="meta">${esc(t('pt.openLeft', {n: unmarked}))}</span>` : ''}</div><div class="prog"><i style="width:${Math.round(pct)}%"></i></div>` : '';
+    const result = done ? `<div class="pt-result"><b>${esc(t('pt.result', {got: num(got), max}))}</b><span class="badge">${Math.round(pct)} %</span><span class="badge ok">${esc(marks && marks.grade ? t('coach.gradeBy', {g: marks.grade, teacher: prof ? prof.teacher : ''}) : t('pt.grade', {g: gradeOf(pct)}))}</span>
+        ${unmarked && !marks ? `<span class="meta">${esc(t(prof ? 'coach.openLeft' : 'pt.openLeft', {n: unmarked, teacher: prof ? prof.teacher : ''}))}</span>` : ''}</div><div class="prog"><i style="width:${Math.round(pct)}%"></i></div>` : '';
+    const remark = marks && marks.remark ? `<div class="pt-red pt-remark">${esc(marks.remark)}</div>` : '';
+    const coachPart = marks && marks.coach ? `<div class="pt-coach"><div class="sect">${esc(t('coach.coachPart'))}</div><div class="ai-answer">${Coach.md(marks.coach)}</div></div>` : '';
     const tries = (x.tries || []).slice(-5).map(r => `${fmtDate(r.at.slice(0, 10), {day: 'numeric', month: 'numeric'})}: ${Math.round(r.points / (r.max || 1) * 100)} %`).join(' · ');
     const body = $('#modalBody'), same = $('#modal').classList.contains('show') && body.querySelector(`.ptest[data-id="${x.id}"]`), top = same ? body.scrollTop : 0;
     modal(x.title, `<div class="ptest" data-id="${x.id}"><p class="meta" style="margin-top:0">${esc(t('pt.intro', {n: x.questions.length, max, mins: x.minutes}))}${tries ? ' · ' + esc(t('pt.tries', {list: tries})) : ''}</p>
-      ${result}${x.questions.map(qHtml).join('')}${result}</div>`);
+      ${x.header ? `<div class="pt-header">${esc(x.header)}</div>` : ''}${result}${x.questions.map(qHtml).join('')}${result}${remark}${coachPart}</div>`);
     $('#modalFoot').hidden = false;
     $('#modalFoot').innerHTML = `<button class="btn-sm danger-btn" data-pt-del="${x.id}">${esc(t('a.delete'))}</button><span class="flex"></span>`
+      + (done && prof && !marks ? `<button class="btn-sm primary" data-coach-correct="${x.id}"${busyMark ? ' disabled' : ''}>${esc(t(busyMark ? 'coach.busy' : 'coach.correct', {teacher: prof.teacher}))}</button>` : '')
       + (done ? `<button class="btn-sm" data-pt-again>${esc(t('pt.again'))}</button><button class="btn-sm primary" data-pt-close>${esc(t('pt.close'))}</button>`
         : `<button class="btn-sm primary" data-pt-check>${esc(t('pt.check'))}</button>`);
     body.scrollTop = top;
@@ -163,6 +169,19 @@ const PTest = (() => {
     if (r) change(() => { r.points = total(x); });
     draw();
   }
+  /* The marks of the Test-Coach for the try just handed in: open questions get the teacher's points (multiple choice
+     stays as checked), every question its comment; the try keeps the points and the grade. */
+  function mark(id, m) {
+    const x = testOf(id); if (!x || !cur || cur.id !== id || !cur.checked) return null;
+    x.questions.forEach(q => { const k = m.marks[q.id]; if (k && k.points != null && q.kind !== 'choice') cur.self[q.id] = q.points ? k.points / q.points : 0; });
+    cur.marks = m;
+    const r = (x.tries || []).find(y => y.at === cur.tryAt);
+    change(() => { if (r) { r.points = total(x); if (m.grade) r.grade = m.grade; } });
+    redraw();
+    return {points: total(x), max: maxOf(x)};
+  }
+  /* Draws the test again if it is the one open in the dialog. */
+  function redraw() { if (cur && $('#modal').classList.contains('show') && $('#modalBody').querySelector(`.ptest[data-id="${cur.id}"]`)) draw(); }
   function remove(id) {
     const x = testOf(id); if (!x) return;
     ask(t('pt.deleteAsk', {name: x.title})).then(ok => {
@@ -193,13 +212,14 @@ const PTest = (() => {
   function section({event, deck}) {
     const list = event ? forEvent(event) : forDeck(deck), ev = event && eventOf(event);
     const hasCards = deck ? (deckOf(deck) || {cards: []}).cards.length >= 3 : ev && decksFor(ev).reduce((n, k) => n + k.cards.length, 0) >= 3;
-    const busy = AI.running('ptest');
+    const busy = AI.running('ptest'), prof = ev && typeof Coach !== 'undefined' ? Coach.profileFor(ev.subject) : null;
     const last = x => { const r = (x.tries || []).slice(-1)[0]; return r ? `${Math.round(r.points / (r.max || 1) * 100)} %` : t('pt.notYet'); };
     return `<div class="sect">${esc(t('pt.sect'))}</div>
       ${list.map(x => `<div class="sess"><span class="grow" title="${esc(x.title)}">${esc(x.title)}</span><span class="meta">${esc(t('pt.nQ', {n: x.questions.length}))} · ${esc(last(x))}</span><button class="btn-sm" data-pt-open="${x.id}">${esc(t('pt.open'))}</button></div>`).join('')}
-      <p class="pick-btns">${event && invoke ? `<button class="btn-sm primary" data-pt-ai="${event}"${busy ? ' disabled' : ''}>${esc(t(busy ? 'pt.aiBusy' : 'pt.ai'))}</button>` : ''}
+      <p class="pick-btns">${prof && invoke ? `<button class="btn-sm primary" data-coach-ptest="${prof.id}||${event}"${AI.running('coach:ptest') ? ' disabled' : ''}>${esc(t('coach.inStyle', {teacher: prof.teacher}))}</button>` : ''}
+        ${event && invoke ? `<button class="btn-sm${prof ? '' : ' primary'}" data-pt-ai="${event}"${busy ? ' disabled' : ''}>${esc(t(busy ? 'pt.aiBusy' : 'pt.ai'))}</button>` : ''}
         ${hasCards ? `<button class="btn-sm" data-pt-cards="${deck ? 'deck|' + deck : 'event|' + event}">${esc(t('pt.fromCards'))}</button>` : ''}</p>
       ${!hasCards && !(event && invoke) ? `<p class="meta">${esc(t('pt.needCards'))}</p>` : `<p class="meta">${esc(t(event && invoke ? 'pt.hint' : 'pt.hintCards'))}</p>`}`;
   }
-  return {section, open, gradeOf, cleanQuestions, fromCards, forEvent, get cur() { return cur; }};
+  return {section, open, mark, redraw, gradeOf, cleanQuestions, fromCards, forEvent, get cur() { return cur; }};
 })();

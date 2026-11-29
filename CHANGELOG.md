@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.19.0 — 2026-11-25
+- Changed: **all AI tools need Agent Studio** — entries in your own words, study plan, flashcards, file tools, practice
+  tests, vocabulary from images and the Test coach only work when Agent Studio is installed on this computer and you
+  are signed in to Claude or Codex (ChatGPT) there. Settings → AI shows whether Agent Studio was found and who is signed
+  in, opens Agent Studio to sign in and checks again when you come back. Plan Studio no longer signs in by itself.
+- New: **ChatGPT (Codex)** as a second AI next to Claude (read-only sandbox, no web); when both are signed in you choose
+  which one answers.
+- New: **Test coach** (rail, View menu or Ctrl+Shift+T) — learns how each of your teachers sets and marks tests, and how
+  you answer them. "Analyse a test": add photos, scans or a PDF of a marked test you got back (pick, drop or paste),
+  choose subject and teacher, and Claude reads every page: how the teacher sets tests (format, command words, points,
+  traps, phrasings) and marks them (partial points, deductions, strictness, symbols, margin comments, grade scale, what a
+  full-marks answer looks like), your answer style and every mistake by kind, and 2–4 training goals. It is all kept as
+  a teacher profile in your school folder, `<subject>/Test-Coach/<teacher>.md`, with a transcript of the test in
+  `Tests/` and the originals in `Tests/Originale`; every further test is merged into the profile (evidence counted,
+  mistakes added up, goals ticked off), the version before is kept as a hidden `.bak`.
+- New: **practice tests in a teacher's style** — from the coach or right from an exam ("Practice test in the style of
+  …"): Claude takes the profile, the teacher's real tests and your notes in the subject folder, sets part of the points
+  on your training goals, and the test gets a header like the teacher's (always marked "practice test"). Saved in the
+  app and as Markdown in `Test-Coach/Probetests/` (test and marking scheme apart).
+- New: **"Mark like <teacher>"** after handing in such a test: the open tasks get the points the teacher would give, each
+  task a margin comment in their tone, the test their grade and closing comment — plus a coach part with full-marks
+  versions close to your own wording. The result is noted in the profile.
+- New: **answer training** — one task at a time for a training goal (from the profile or your own): answer, get marked
+  like the teacher with what is missing and a hint, rework until full marks; a model answer only from the third try.
+  The round is noted in the profile.
+
 ## 1.18.0 — 2026-11-25
 - New: **vocabulary from images** — in a deck's "Paste a list …" dialog, "Read from image …" picks one or more photos or
   screenshots (PNG, JPG, GIF, WebP) of a vocabulary list; you can also paste an image (Ctrl/⌘V) or drop it onto the

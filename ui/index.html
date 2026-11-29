@@ -701,6 +701,17 @@ mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;b
 .pt-in{width:100%;box-sizing:border-box;font:inherit}textarea.pt-in{resize:vertical;padding:6px 8px;border-radius:8px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text)}
 .pt-ans{color:var(--accent);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.pt-mine{white-space:pre-wrap;overflow-wrap:anywhere;opacity:.85}
 .pt-self{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pt-explain{white-space:pre-wrap}
+.coach-up .ed-row{display:flex;gap:10px;flex-wrap:wrap}.coach-up .ed-row .ed-field{flex:1;min-width:180px}
+.coach-drop{border:1.5px dashed var(--input-border);border-radius:10px;padding:8px 10px;margin:10px 0;display:flex;flex-direction:column;gap:4px}
+.coach-card h2 .grow{flex:1;margin-left:6px}.coach-goal{padding:8px 12px;border-radius:10px;background:var(--code-bg)}
+.pt-red{color:var(--danger);font-style:italic;white-space:pre-wrap;overflow-wrap:anywhere}.pt-remark{border-top:1px dashed var(--danger);padding-top:8px}
+.pt-header{font-weight:600;color:var(--strong);border-bottom:1px solid var(--card-border);padding-bottom:6px;white-space:pre-wrap}
+.pt-coach{border:1px solid var(--card-border);border-radius:10px;padding:10px 12px}
+.coach-try{border-left:3px solid var(--card-border);padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:4px}
+.coach-try.right{border-left-color:var(--ok)}.coach-try.half{border-left-color:var(--warn,orange)}.coach-try.wrong{border-left-color:var(--danger)}
+.coach-full{color:var(--ok);font-weight:600}
+.md-table{border-collapse:collapse;margin:4px 0;font-size:12px;white-space:normal}.md-table th,.md-table td{border:1px solid var(--card-border);padding:3px 6px;text-align:left;vertical-align:top}
+.md-table th{background:var(--code-bg)}.ai-answer .md-table th,.ai-answer .md-table td{text-align:left}
 .pt-result{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
 .choice.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,transparent)}.choice.wrong{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 18%,transparent)}
 .import-text{width:100%;box-sizing:border-box;min-height:220px;background:var(--input-bg);color:var(--text);border:1px solid var(--input-border);border-radius:var(--radius);padding:8px;font:12.5px ui-monospace,Menlo,monospace;outline:0;resize:vertical}
@@ -796,6 +807,7 @@ mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;b
 <script src="shared.js"></script>
 <script src="ai.js"></script>
 <script src="ptest.js"></script>
+<script src="coach.js"></script>
 <script src="files.js"></script>
 <script src="app.js"></script>
 </body>

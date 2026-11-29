@@ -1,31 +1,36 @@
-/* Plan Studio's own AI for school (Rust: ai.rs). Claude — with the person's own Claude sign-in — only reads (the school
-   folder, the file asked about) and has no internet; its answer is taken over here: homework and dates in your own
+/* Plan Studio's own AI for school (Rust: ai.rs). Claude or ChatGPT (Codex) — with the person's own sign-in — only reads
+   (the school folder, the file asked about) and has no internet. Every AI tool needs Agent Studio on this computer and a
+   sign-in to Claude or Codex there (settings.aiEngine: which one answers when both are signed in); its answer is taken over here: homework and dates in your own
    words, a study plan, flashcards for a deck, and the file tools (study sheet, quiz, flashcards, summary, explain).
-   Before, these went through Agent Studio; now Plan Studio does them itself and Agent Studio is for building apps.
+   Plan Studio runs the requests itself; Agent Studio is where you install and sign in.
    Loaded before app.js: everything here uses app.js's globals only when it is called. */
 'use strict';
 const AI = (() => {
-  let info = {path: null, version: '', loggedIn: false, who: '', checked: false};
+  let info = {agentStudio: null, path: null, version: '', loggedIn: false, who: '', codex: null, codexLoggedIn: false, codexHow: '', engine: '', checked: false};
   const jobs = {};        // id → {kind, title, started, resolve}
   let results = [];       // the last answers: {id, kind, title, text, data, ok, at, taken, file}
-  let loginBusy = false;
   const ready = () => typeof invoke === 'function' && invoke;
   const own = () => settings.aiClaude || '';
 
   async function check() {
     if (!ready()) return;
-    info = {...await invoke('ai_status', {own: own()}).catch(() => ({path: null, loggedIn: false})), checked: true};
-    if (booted && settings.view === 'today' && !typing()) renderView();
+    info = {...await invoke('ai_status', {own: own(), wish: settings.aiEngine || ''}).catch(() => ({agentStudio: null, engine: ''})), checked: true};
+    if (booted && ['today', 'coach'].includes(settings.view) && !typing()) renderView();
     if (settingsOpen && prefsSection === 'ai') renderSettings();
   }
-  /* Asks Claude; resolves with {ok, text}. `files` are read by Claude (their folders are allowed). */
-  function ask({kind, title, prompt, dir = '', files = []}) {
-    if (!ready()) { toast(t('ai.appOnly')); return Promise.resolve({ok: false, text: t('ai.appOnly')}); }
-    if (info.checked && !info.path) { toast(t('ai.notFound')); openSettings('ai'); return Promise.resolve({ok: false, text: t('ai.notFound')}); }
+  /* What keeps the AI tools from working (an i18n key), or '' when they work: Agent Studio not installed, or no sign-in
+     to Claude or Codex. */
+  const blocker = () => !info.checked ? '' : !info.agentStudio ? 'ai.noAgentStudio' : !info.engine ? 'ai.signInHint' : '';
+  /* Asks the AI; resolves with {ok, text}. `files` are read by it (their folders are allowed). */
+  async function ask({kind, title, prompt, dir = '', files = []}) {
+    if (!ready()) { toast(t('ai.appOnly')); return {ok: false, text: t('ai.appOnly')}; }
+    if (!info.checked) await check();
+    const why = blocker();
+    if (why) { toast(t(why)); openSettings('ai'); return {ok: false, stopped: true, text: t(why)}; }
     const id = uid();
     return new Promise(resolve => {
       jobs[id] = {kind, title, started: Date.now(), resolve};
-      invoke('ai_ask', {id, prompt, dir, files, own: own(), model: settings.aiModel || '', lang}).catch(e => done({id, ok: false, text: String(e)}));
+      invoke('ai_ask', {id, prompt, dir, files, own: own(), model: settings.aiModel || '', lang, engine: info.engine}).catch(e => done({id, ok: false, text: String(e)}));
       redraw();
     });
   }
@@ -36,7 +41,7 @@ const AI = (() => {
     redraw();
   }
   function stop(id) { if (jobs[id]) { invoke('ai_stop', {id}).catch(() => {}); done({id, ok: false, stopped: true}); } }
-  const redraw = () => { if (booted && !typing()) { if (settings.view === 'today' || settings.view === 'files') renderView(); renderDetails(); } };
+  const redraw = () => { if (booted && !typing()) { if (settings.view === 'today' || settings.view === 'files' || settings.view === 'coach') renderView(); renderDetails(); } };
   const running = kind => Object.values(jobs).some(j => !kind || j.kind === kind);
 
   /* The JSON in an answer: a ```json block, else the first {...}. */
@@ -170,10 +175,10 @@ const AI = (() => {
   /* ---- Today: the card ---- */
   function card() {
     const run = Object.entries(jobs);
-    const signIn = info.checked && (!info.path || !info.loggedIn);
+    const why = blocker();
     const time = ms => new Date(ms).toLocaleTimeString(lang === 'de' ? 'de-DE' : 'en-GB', {hour: '2-digit', minute: '2-digit'});
     return `<div class="pcard ai-card"><h2>${esc(t('ai.card'))}<button class="btn-sm" data-ai-set>${esc(t('ai.settings'))}</button></h2>
-      ${signIn ? `<div class="row warn-row" data-ai-set>${esc(t(info.path ? 'ai.signInHint' : 'ai.notFound'))}</div>` : ''}
+      ${why ? `<div class="row warn-row" data-ai-set>${esc(t(why))}</div>` : ''}
       ${run.map(([id, j]) => `<div class="row"><span class="badge warn">${esc(t('agent.running'))}</span><span class="grow">${esc(j.title)}</span><button class="btn-sm" data-ai-stop="${id}">${esc(t('ai.stop'))}</button></div>`).join('')}
       ${results.map(r => `<div class="row${r.ok ? '' : ' warn-row'}"><span class="lesson-time">${esc(time(r.at))}</span><span class="grow" title="${esc(r.text)}">${esc(r.title)}${r.kind === 'entries' ? ' · ' + esc(entryText(r.data)) : ''}</span>
         ${r.kind === 'entries' || r.kind === 'cards' ? (r.taken ? `<span class="meta">${esc(t('ai.taken'))}</span>` : `<button class="btn-sm primary" data-ai-take="${r.id}">${esc(t('agent.take', {n: r.kind === 'entries' ? r.data.tasks.length + r.data.events.length : r.data.cards.length}))}</button>`)
@@ -183,7 +188,7 @@ const AI = (() => {
   }
   const entryText = x => [x.tasks.length ? t('ai.nTasks', {n: x.tasks.length}) : '', x.events.length ? t('ai.nEvents', {n: x.events.length}) : ''].filter(Boolean).join(', ');
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-ai-take],[data-ai-stop],[data-ai-show],[data-ai-open],[data-ai-set],[data-ai-login],[data-ai-check],[data-ai-tool]');
+    const b = e.target.closest('[data-ai-take],[data-ai-stop],[data-ai-show],[data-ai-open],[data-ai-set],[data-ai-agent],[data-ai-check],[data-ai-tool]');
     if (!b) return;
     const d = b.dataset;
     if (d.aiTake) take(d.aiTake);
@@ -191,37 +196,42 @@ const AI = (() => {
     else if (d.aiShow) { const r = results.find(x => x.id === d.aiShow); if (r) show(r.title, r.text, r.dir); }
     else if (d.aiOpen) invoke('files_open', {root: Files.root(), path: d.aiOpen}).catch(err => toast(String(err)));
     else if (d.aiSet !== undefined) openSettings('ai');
-    else if (d.aiLogin !== undefined) login();
+    else if (d.aiAgent !== undefined) invoke('agent_open').then(ok => { if (!ok) toast(t('ai.noAgentStudio')); });
     else if (d.aiCheck !== undefined) { info.checked = false; renderSettings(); check(); }
     else if (d.aiTool) { const f = Files.selected(); if (f) fileTool(d.aiTool, f); }
   });
 
   /* ---- Settings → AI ---- */
-  async function login() {
-    loginBusy = true; renderSettings();
-    try { await invoke('ai_login', {own: own()}); } catch (e) { loginBusy = false; toast(String(e)); renderSettings(); }
-  }
   function settingsHtml() {
-    const opt = (v, label) => `<option value="${v}"${(settings.aiModel || '') === v ? ' selected' : ''}>${esc(label)}</option>`;
+    const opt = (k, v, label) => `<option value="${v}"${(settings[k] || '') === v ? ' selected' : ''}>${esc(label)}</option>`;
+    const bad = text => `<b style="color:var(--danger)">${esc(text)}</b>`;
+    const both = info.loggedIn && info.codexLoggedIn;
     return `<h3>${esc(t('ai.title'))}</h3><p class="hint">${esc(t('ai.hint'))}</p>
-      ${!ready() ? `<p class="hint">${esc(t('ai.appOnly'))}</p>` : `
-      <p>${info.checked ? (info.path ? `<b>${esc(t('ai.found'))}</b> ${esc(info.version)}<br><span class="meta">${esc(info.path)}</span>` : `<b style="color:var(--danger)">${esc(t('ai.notFound'))}</b><br><span class="meta">${esc(t('ai.notFoundHint'))}</span>`) : esc(t('ai.checking'))}</p>
-      <div class="ed-field" style="max-width:560px"><label>${esc(t('ai.own'))}</label><input class="field-in" data-ai-own value="${esc(own())}" placeholder="${esc(t('ai.auto'))}" style="width:100%"></div>
-      <p><button class="btn-sm" data-ai-check>${esc(t('ai.check'))}</button></p>
+      ${!ready() ? `<p class="hint">${esc(t('ai.appOnly'))}</p>` : !info.checked ? `<p>${esc(t('ai.checking'))}</p>` : `
+      <h3>Agent Studio</h3>
+      <p>${info.agentStudio ? `<b>${esc(t('ai.found'))}</b> <span class="meta">${esc(info.agentStudio)}</span>` : `${bad(t('ai.noAgentStudio'))}<br><span class="meta">${esc(t('ai.noAgentStudioHint'))}</span>`}</p>
       <h3>${esc(t('ai.account'))}</h3>
-      ${info.path ? (info.loggedIn ? `<p>${esc(t('ai.ok', {who: info.who || 'Claude'}))}</p>` : `<p class="hint">${esc(t('ai.signInHint'))}</p><p><button class="btn-sm primary" data-ai-login${loginBusy ? ' disabled' : ''}>${esc(t(loginBusy ? 'ai.loginBusy' : 'ai.login'))}</button></p>`) : ''}
-      <h3>${esc(t('ai.model'))}</h3><select class="wide-sel" data-ai-model>${opt('', t('ai.modelDefault'))}${opt('sonnet', 'Claude Sonnet')}${opt('haiku', t('ai.modelFast'))}${opt('opus', 'Claude Opus')}</select>
+      <p>Claude: ${info.path ? (info.loggedIn ? esc(t('ai.ok', {who: info.who || 'Claude'})) : bad(t('ai.notSignedIn'))) : `<span class="meta">${esc(t('ai.notInstalled'))}</span>`}<br>
+        ChatGPT (Codex): ${info.codex ? (info.codexLoggedIn ? esc(t('ai.ok', {who: info.codexHow.replace(/^Logged in (using|with) /, '') || 'ChatGPT'})) : bad(t('ai.notSignedIn'))) : `<span class="meta">${esc(t('ai.notInstalled'))}</span>`}</p>
+      ${info.agentStudio && !info.engine ? `<p class="hint">${esc(t('ai.signInHint'))}</p>` : ''}
+      <p>${info.agentStudio ? `<button class="btn-sm${info.engine ? '' : ' primary'}" data-ai-agent>${esc(t('ai.openAgent'))}</button> ` : ''}<button class="btn-sm" data-ai-check>${esc(t('ai.check'))}</button></p>
+      ${info.engine ? `<p class="meta">${esc(t('ai.answers', {ai: info.engine === 'codex' ? 'ChatGPT (Codex)' : 'Claude'}))}</p>` : ''}
+      ${both ? `<h3>${esc(t('ai.engine'))}</h3><select class="wide-sel" data-ai-engine>${opt('aiEngine', '', 'Claude')}${opt('aiEngine', 'codex', 'ChatGPT (Codex)')}</select>` : ''}
+      ${info.engine !== 'codex' ? `<h3>${esc(t('ai.model'))}</h3><select class="wide-sel" data-ai-model>${opt('aiModel', '', t('ai.modelDefault'))}${opt('aiModel', 'sonnet', 'Claude Sonnet')}${opt('aiModel', 'haiku', t('ai.modelFast'))}${opt('aiModel', 'opus', 'Claude Opus')}</select>` : ''}
+      <div class="ed-field" style="max-width:560px;margin-top:10px"><label>${esc(t('ai.own'))}</label><input class="field-in" data-ai-own value="${esc(own())}" placeholder="${esc(t('ai.auto'))}" style="width:100%"></div>
       <h3>${esc(t('ai.rights'))}</h3><p class="hint">${esc(t('ai.rightsHint'))}</p>`}`;
   }
   document.addEventListener('change', e => {
     if (e.target.dataset.aiOwn !== undefined) { settings.aiClaude = e.target.value.trim(); saveSettings(); info.checked = false; check(); }
     if (e.target.dataset.aiModel !== undefined) { settings.aiModel = e.target.value; saveSettings(); }
+    if (e.target.dataset.aiEngine !== undefined) { settings.aiEngine = e.target.value; saveSettings(); info.checked = false; renderSettings(); check(); }
   });
   function init() {
     if (!ready()) return;
     window.__TAURI__.event.listen('ai-done', e => done(e.payload));
-    window.__TAURI__.event.listen('ai-login-done', e => { loginBusy = false; toast(t(e.payload ? 'ai.loginOk' : 'ai.loginFail')); check(); });
     check();
+    // Signed in in Agent Studio meanwhile: look again when the person comes back to Plan Studio.
+    window.addEventListener('focus', () => { if (info.checked && blocker()) check(); });
   }
-  return {init, check, ask, card, entries, studyPlan, deckCards, imageCards, fileTool, FILE_TOOLS, settingsHtml, jsonOf, running, get info() { return info; }, get results() { return results; }, _done: done};
+  return {init, check, ask, blocker, show, mdLite, card, entries, studyPlan, deckCards, imageCards, fileTool, FILE_TOOLS, settingsHtml, jsonOf, running, get info() { return info; }, get results() { return results; }, _done: done};
 })();

@@ -257,7 +257,7 @@ function currentPeriod() {
 
 /* ================= Settings, history, saving ================= */
 const THEMES = ['dark', 'light', 'github', 'github-dark', 'cli', 'cli-amber', 'cli-cyan', 'cli-magenta', 'cli-white', 'midnight', 'dusk', 'graphite', 'contrast', 'sand', 'rose', 'proton'];
-const DEF = {keys: {}, autoHide: false, lang: 'auto', theme: 'dark', dock: true, dockTab: 'details', view: 'today', showDone: false, icsTasks: true, icsWeeks: 0, feedOn: false, filesRoot: '', aiClaude: '', aiModel: ''};
+const DEF = {keys: {}, autoHide: false, lang: 'auto', theme: 'dark', dock: true, dockTab: 'details', view: 'today', showDone: false, icsTasks: true, icsWeeks: 0, feedOn: false, filesRoot: '', aiClaude: '', aiModel: '', aiEngine: ''};
 let settings = {...DEF}, sel = null, booted = false, saveT = 0, dirty = false;
 const hist = {back: [], fwd: []};
 const effectiveLang = () => settings.lang === 'auto' ? ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en') : settings.lang;
@@ -753,6 +753,7 @@ function eventRow(e, withDate = true) {
 }
 const VIEWS = {
   files() { return Files.view(); },
+  coach() { return Coach.view(); },
   calMonth() { return calMonthView(); },
   calAgenda() { return calAgendaView(); },
   today() {
@@ -2247,6 +2248,8 @@ const A = {
   agentStudy: () => { toast(t('ai.working')); AI.studyPlan(); },
   aiSettings: () => openSettings('ai'),
   viewFiles: () => setView('files'),
+  viewCoach: () => setView('coach'),
+  coachAnalyse: () => Coach.openAnalyse(),
   modeSchool: () => setView(settings.lastSchool && VIEWS[settings.lastSchool] && !isCalView(settings.lastSchool) ? settings.lastSchool : 'today'),
   modeCalendar: () => setView(isCalView(settings.lastCal) ? settings.lastCal : 'calMonth'),
   viewCalMonth: () => setView('calMonth'), viewCalAgenda: () => setView('calAgenda'),
@@ -2294,9 +2297,9 @@ const A = {
 const MENUS = [
   ['file', [['importPlan', 'Ctrl+O'], ['exportBackup', 'Ctrl+S'], '-', ['exportIcs', 'Ctrl+E'], ['print', 'Ctrl+P']]],
   ['edit', [['undo', 'Ctrl+Z', null, false, ['Ctrl+Shift+Z']], ['redo', 'Ctrl+Y'], '-', ['deleteSel', 'Delete', null, true]]],
-  ['plan', [['newTask', 'Ctrl+N'], ['newEvent', 'Ctrl+Shift+N'], ['newGrade', 'Ctrl+G'], ['newDeck', 'Ctrl+L'], ['newFolder'], ['searchCards', 'Ctrl+F'], ['newSubject'], ['newAppt', 'Ctrl+T'], '-', ['agentStudy'], ['aiSettings'], '-', ['gradeSettings'], ['timetableSettings'], ['calendarSettings'], ['refreshCalendars', 'F5']]],
+  ['plan', [['newTask', 'Ctrl+N'], ['newEvent', 'Ctrl+Shift+N'], ['newGrade', 'Ctrl+G'], ['newDeck', 'Ctrl+L'], ['newFolder'], ['searchCards', 'Ctrl+F'], ['newSubject'], ['newAppt', 'Ctrl+T'], '-', ['coachAnalyse'], ['agentStudy'], ['aiSettings'], '-', ['gradeSettings'], ['timetableSettings'], ['calendarSettings'], ['refreshCalendars', 'F5']]],
   ['view', [['modeSchool', 'Ctrl+1', () => !inCal()], ['modeCalendar', 'Ctrl+2', () => inCal()], '-', ['viewToday', 'Alt+1', () => settings.view === 'today'], ['viewWeek', 'Alt+2', () => settings.view === 'week'], ['viewTasks', 'Alt+3', () => settings.view === 'tasks'],
-    ['viewEvents', 'Alt+4', () => settings.view === 'events'], ['viewSubjects', 'Alt+5', () => settings.view === 'subjects'], ['viewGrades', 'Alt+6', () => settings.view === 'grades'], ['viewLearn', 'Alt+7', () => settings.view === 'learn'], ['viewFiles', 'Alt+8', () => settings.view === 'files'], '-',
+    ['viewEvents', 'Alt+4', () => settings.view === 'events'], ['viewSubjects', 'Alt+5', () => settings.view === 'subjects'], ['viewGrades', 'Alt+6', () => settings.view === 'grades'], ['viewLearn', 'Alt+7', () => settings.view === 'learn'], ['viewFiles', 'Alt+8', () => settings.view === 'files'], ['viewCoach', 'Ctrl+Shift+T', () => settings.view === 'coach'], '-',
     ['viewCalMonth', 'Alt+9', () => settings.view === 'calMonth'], ['viewCalAgenda', 'Alt+0', () => settings.view === 'calAgenda'], '-',
     ['togglePanels', 'Ctrl+\\', () => settings.dock], ['toggleAutoHide', null, () => settings.autoHide]]],
   ['settings', [['settings', 'Ctrl+,'], '-', '#menu.language',
@@ -2357,6 +2360,7 @@ const ICONS = {
   calMonth: SV('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13h.01M12 13h.01M16.5 13h.01M7.5 17h.01M12 17h.01"/>'),
   calAgenda: SV('<path d="M8 6h13M8 12h13M8 18h13"/><rect x="2.5" y="4.5" width="3" height="3" rx=".5"/><rect x="2.5" y="10.5" width="3" height="3" rx=".5"/><rect x="2.5" y="16.5" width="3" height="3" rx=".5"/>'),
   school: SV('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/>'),
+  coach: SV('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M8.5 17h7"/>'),
   files: SV('<path d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   learn: SV('<rect x="2.5" y="7" width="14" height="13" rx="2"/><path d="M7.5 7V5.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3"/><path d="M6 13.5h7"/>'),
   open: SV('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
@@ -2382,7 +2386,7 @@ function buildRail(force = false) {
   railMode = mode;
   const tools = $('#tools'); tools.innerHTML = '';
   (mode === 'calendar' ? [['viewCalMonth', 'calMonth'], ['viewCalAgenda', 'calAgenda']]
-    : [['viewToday', 'today'], ['viewWeek', 'week'], ['viewTasks', 'tasks'], ['viewEvents', 'events'], ['viewGrades', 'grades'], ['viewLearn', 'learn'], ['viewFiles', 'files'], ['viewSubjects', 'subjects']])
+    : [['viewToday', 'today'], ['viewWeek', 'week'], ['viewTasks', 'tasks'], ['viewEvents', 'events'], ['viewGrades', 'grades'], ['viewLearn', 'learn'], ['viewCoach', 'coach'], ['viewFiles', 'files'], ['viewSubjects', 'subjects']])
     .forEach(([a, i]) => tools.append(makeBtn(a, ICONS[i], 'view')));
   if (mode === 'calendar') tools.append(makeBtn('calendarSettings', ICONS.gear));
   $('#modeTabs').innerHTML = [['school', 'modeSchool'], ['calendar', 'modeCalendar']].map(([m, act]) =>

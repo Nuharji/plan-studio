@@ -35,6 +35,11 @@ and controls as the other Studio apps.
 - **Practice tests:** for an exam (made by Claude from its topics, notes, cards and your files) or from the cards of a deck
   (without Claude): multiple choice, answers to type and open questions with model answers; points, percent and roughly
   the grade, every try kept
+- **Test coach** (Ctrl+Shift+T): analyse marked tests you got back (photos, scans or PDF) — how each teacher sets and
+  marks tests, your answer style and mistakes by kind, training goals — kept as a teacher profile in the school folder
+  (`<subject>/Test-Coach/<teacher>.md`, transcripts and originals in `Tests/`); practice tests in exactly that teacher's
+  style, marked the way the teacher would (points, margin comments, grade) plus coaching, and answer training one task
+  at a time until full marks (Claude)
 - **Grades:** grades per subject in your school's system (1–6 with tendencies, 0–15 points or percent), categories with
   weights (also per subject), grades that count more or less, weighted averages per subject and overall, filter by term,
   "Which grade do I need?" and "Enter grade" right from an exam
@@ -47,9 +52,11 @@ and controls as the other Studio apps.
 - **Files** (Alt+8): your school folder (by default Studio Hub's work folder) — browse, search, new folder, one folder
   per subject, add files (copied in), rename, move by dragging, into the system's trash and back, open, show in Finder /
   Explorer, preview of text files; give a file a subject and attach it to homework or a date
-- **Claude for school** (Claude Code with your own sign-in, Settings → AI): homework and dates in your own words, a study
-  plan for the next exams, flashcards for a deck, and for a file or folder a study sheet, a quiz, flashcards, a summary
-  or an explanation. Claude only reads and has no internet; new files are made by Plan Studio, never over an existing one
+- **AI for school** (Claude or ChatGPT via Codex, with your own sign-in, Settings → AI): homework and dates in your own
+  words, a study plan for the next exams, flashcards for a deck, and for a file or folder a study sheet, a quiz,
+  flashcards, a summary or an explanation. **Every AI tool needs Agent Studio installed on this computer and a sign-in
+  to Claude or Codex there**; without it the tools stay off and Settings → AI says what is missing. The AI only reads and
+  has no internet; new files are made by Plan Studio, never over an existing one
 - 4 app themes, settings dialog, customizable shortcuts, auto-hide bars, German/English
 
 The plan is saved in the app's data folder (`plan.json`, the previous version as `plan.bak`); a `plan.json` next to the
@@ -84,8 +91,8 @@ Windows, and `plan-studio` (or the AppImage) on Linux.
 
 ## Layout
 ```
-ui/                 index.html, app.js; files.js — Files; ai.js — Claude for school; native.js, autohide.js, shortcuts.js (the same in every Studio app)
-src-tauri/src/      main.rs — saving, import / export, dialogs, print; files.rs — the school folder; ai.rs — Claude for school; ics.rs — the calendar file; ical.rs — reading linked calendars
+ui/                 index.html, app.js; files.js — Files; ai.js — Claude for school; ptest.js — practice tests; coach.js — Test coach; native.js, autohide.js, shortcuts.js (the same in every Studio app)
+src-tauri/src/      main.rs — saving, import / export, dialogs, print; files.rs — the school folder (and the Test coach profiles); ai.rs — Claude for school; ics.rs — the calendar file; ical.rs — reading linked calendars
 src-tauri/i18n/     en.json, de.json — all texts
 ```
 
