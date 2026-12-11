@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.20.0 — 2026-12-11
+- New: **Study help** (rail, View menu or Ctrl+Shift+L) — the learning tools of a study app in one place:
+  - **AI tutor**: ask anything for school, per subject and in a mode — explain, solve step by step, only hints (you find
+    the answer yourself), explain it simply, or check my solution; your year (e.g. "Year 9") makes it explain at your
+    level. Follow-up questions keep the conversation; every conversation is kept. An answer can be copied or saved as a
+    file, a conversation turned into flashcards (a new deck of the subject).
+  - **Homework help**: add photos, screenshots or a PDF of a task or worksheet (pick, paste or drop) and get it solved
+    step by step — or only hints.
+  - **Study sheets** on any topic (not only from a file): title, key terms, how things connect, an example, typical
+    mistakes and check questions; kept in the app and as Markdown in `<subject>/Lernzettel/` of the school folder.
+  - **Quiz on a topic**: a practice test (multiple choice and open questions with explanations, points and roughly the
+    grade) without an exam; your quizzes are listed to take again.
+  - **Flashcards on a topic**: a new deck that Claude fills.
+  - **Check my text**: paste an essay, summary, analysis … — overall impression, roughly the grade, what's good, what to
+    improve with better wording, mistakes as a table and the next step; ask more afterwards.
+  - **Matching game**: a deck's cards as tiles, find the pairs against the clock (every miss costs a second, best time
+    per deck; also right from a deck). The time counts as learned.
+  - **Streak and daily goal**: days in a row with time learned (study timer, practising, tests, game), today's minutes
+    against your daily goal and the last 7 days — also in Today.
+
 ## 1.19.0 — 2026-11-25
 - Changed: **all AI tools need Agent Studio** — entries in your own words, study plan, flashcards, file tools, practice
   tests, vocabulary from images and the Test coach only work when Agent Studio is installed on this computer and you

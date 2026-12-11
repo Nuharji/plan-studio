@@ -710,6 +710,26 @@ mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;b
 .coach-try{border-left:3px solid var(--card-border);padding:4px 0 4px 10px;display:flex;flex-direction:column;gap:4px}
 .coach-try.right{border-left-color:var(--ok)}.coach-try.half{border-left-color:var(--warn,orange)}.coach-try.wrong{border-left-color:var(--danger)}
 .coach-full{color:var(--ok);font-weight:600}
+/* Lernhilfe (tutor.js) */
+.tu-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:16px 0}
+.tu-tool{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px;border-radius:calc(var(--radius) + 4px);border:1px solid var(--card-border);background:var(--card-bg);color:var(--text);font:inherit;cursor:pointer}
+.tu-tool:hover{border-color:var(--accent);background:var(--hover)}.tu-tool .tu-ic{font-size:20px}.tu-tool b{font-size:13px}
+.tu-streak .tu-goal{width:64px;padding:2px 6px}.tu-week{display:flex;gap:4px;margin-top:4px}
+.tu-day{flex:1;text-align:center;font-size:11px;padding:3px 0;border-radius:6px;background:var(--hover);color:var(--dim)}
+.tu-day.some{background:color-mix(in srgb,var(--ok) 35%,transparent)}.tu-day.full{background:var(--ok);color:var(--on-accent)}.tu-day.today{outline:1.5px solid var(--accent)}
+.tu-compose{display:flex;flex-direction:column;gap:6px}.tu-compose .ed-row{display:flex;gap:6px;flex-wrap:wrap}.tu-compose textarea{width:100%;box-sizing:border-box;resize:vertical}
+.tu-level{width:120px}.tu-bar{display:flex;gap:8px;align-items:center}.tu-bar .grow{flex:1}
+.tu-files{display:flex;gap:6px;flex-wrap:wrap}.tu-x{border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 4px;font:inherit}
+.tu-row{cursor:pointer}.tu-row:hover{background:var(--hover)}
+.tu-log{display:flex;flex-direction:column;gap:10px;margin:10px 0;max-height:calc(100vh - 330px);min-height:120px;overflow:auto;padding-right:4px}
+.tu-msg{padding:10px 12px;border-radius:12px;max-width:85%;border:1px solid var(--card-border);background:var(--card-bg)}
+.tu-msg.me{align-self:flex-end;background:color-mix(in srgb,var(--accent) 14%,var(--card-bg))}.tu-msg.ai{align-self:flex-start}
+.tu-msg details summary{cursor:pointer;font-weight:600}.tu-acts{margin-top:6px;display:flex;gap:6px}
+.tu-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.tu-tile{min-height:70px;padding:8px;border-radius:10px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:inherit;font-size:13px;cursor:pointer;word-break:break-word}
+.tu-tile:hover{border-color:var(--accent)}.tu-tile.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--input-bg))}
+.tu-tile.bad{border-color:var(--danger);animation:tu-shake .3s}.tu-tile.gone{visibility:hidden}
+@keyframes tu-shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .md-table{border-collapse:collapse;margin:4px 0;font-size:12px;white-space:normal}.md-table th,.md-table td{border:1px solid var(--card-border);padding:3px 6px;text-align:left;vertical-align:top}
 .md-table th{background:var(--code-bg)}.ai-answer .md-table th,.ai-answer .md-table td{text-align:left}
 .pt-result{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
@@ -808,6 +828,7 @@ mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;b
 <script src="ai.js"></script>
 <script src="ptest.js"></script>
 <script src="coach.js"></script>
+<script src="tutor.js"></script>
 <script src="files.js"></script>
 <script src="app.js"></script>
 </body>

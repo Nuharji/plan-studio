@@ -221,5 +221,5 @@ const PTest = (() => {
         ${hasCards ? `<button class="btn-sm" data-pt-cards="${deck ? 'deck|' + deck : 'event|' + event}">${esc(t('pt.fromCards'))}</button>` : ''}</p>
       ${!hasCards && !(event && invoke) ? `<p class="meta">${esc(t('pt.needCards'))}</p>` : `<p class="meta">${esc(t(event && invoke ? 'pt.hint' : 'pt.hintCards'))}</p>`}`;
   }
-  return {section, open, mark, redraw, gradeOf, cleanQuestions, fromCards, forEvent, get cur() { return cur; }};
+  return {section, open, add: save, mark, redraw, gradeOf, cleanQuestions, fromCards, forEvent, get cur() { return cur; }};
 })();

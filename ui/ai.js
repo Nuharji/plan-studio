@@ -15,7 +15,7 @@ const AI = (() => {
   async function check() {
     if (!ready()) return;
     info = {...await invoke('ai_status', {own: own(), wish: settings.aiEngine || ''}).catch(() => ({agentStudio: null, engine: ''})), checked: true};
-    if (booted && ['today', 'coach'].includes(settings.view) && !typing()) renderView();
+    if (booted && ['today', 'coach', 'tutor'].includes(settings.view) && !typing()) renderView();
     if (settingsOpen && prefsSection === 'ai') renderSettings();
   }
   /* What keeps the AI tools from working (an i18n key), or '' when they work: Agent Studio not installed, or no sign-in

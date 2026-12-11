@@ -40,6 +40,9 @@ and controls as the other Studio apps.
   (`<subject>/Test-Coach/<teacher>.md`, transcripts and originals in `Tests/`); practice tests in exactly that teacher's
   style, marked the way the teacher would (points, margin comments, grade) plus coaching, and answer training one task
   at a time until full marks (Claude)
+- **Study help** (Ctrl+Shift+L): an AI tutor for every subject (explain, step by step, only hints, simply, check my
+  solution — with photos or PDFs of a task as homework help), study sheets, quizzes and flashcards on any topic, feedback
+  on your texts (roughly the grade, mistakes, better wording), a matching game for decks, a study streak and a daily goal
 - **Grades:** grades per subject in your school's system (1–6 with tendencies, 0–15 points or percent), categories with
   weights (also per subject), grades that count more or less, weighted averages per subject and overall, filter by term,
   "Which grade do I need?" and "Enter grade" right from an exam
