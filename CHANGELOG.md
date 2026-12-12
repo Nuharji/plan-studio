@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.23.0 — 2026-12-12
+- New: **the layouts are now really built differently**, not just other corners: **Modern** has one bar for menu and
+  options and the tools as a dock below the work area; **CLI** puts the menu as a status line at the bottom (like tmux)
+  and starts the options bar with a prompt; **Focus** has one slim bar and the tool rail waits at the left edge until you
+  point at it; **Mirrored** has the options bar below the work area; **Proton** shows the menus as a list in a sidebar on
+  the left, with the big action button on top. **Custom** combines all of it (menu bar top / bottom / sidebar / pill, one
+  or two bars, options bar top / bottom, tool rail left / right / bottom / floating, corners „Pill“). The previews in the
+  layout picker show the new structure.
+- New: **Knowunity** theme and layout, in the style of the Knowunity app: dark night blue with its lilac accent (dark
+  letters on lilac), pill buttons standing on a ledge, the menus as a floating pill tab bar at the bottom, the work area
+  and panels as big rounded cards, heavy headings. The app logo follows the theme.
+- Changed: **Life Studio is no longer a separate app** — it lives on as the tab „Leben“ / Life in Plan Studio
+  (since 1.22.0) with the same data. Studio Hub no longer lists Life Studio; an installed copy keeps working, but gets
+  no more updates.
+
 ## 1.22.0 — 2026-12-12
 - New: **Life Studio is now part of Plan Studio** — a third tab **„Leben“ / Life** next to School and Calendar (tab bar,
   View menu or Ctrl+3): today's calories, macros, meals, water, activity, weight and fasting; the food diary with
