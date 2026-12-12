@@ -63,6 +63,14 @@ and controls as the other Studio apps.
   to Claude or Codex there**; without it the tools stay off and Settings → AI says what is missing. The AI only reads and
   has no internet; new files are made by Plan Studio, never over an existing one
 - 4 app themes, settings dialog, customizable shortcuts, auto-hide bars, German/English
+- **Tab „Leben“ / Life** (Ctrl+3; formerly the app Life Studio) — next to School and Calendar: nutrition, training and
+  body. Today (calories left, macros, meals, water, activity, weight, fasting), food diary (built-in foods, Open Food
+  Facts by name or barcode, own foods, recipes), training (workouts with sets, rest timer, records, muscle map), body
+  (weight chart, measurements) and Apple Health (the export of the iPhone and the Shortcuts bridge). The rail shows its
+  views (Alt+1 … 5 inside the tab), „+ Food“ adds food, the gear opens its settings. It runs in `ui/life/` (a frame that
+  stays loaded, so a running workout or the rest timer go on in the other tabs); Rust: `src/life.rs`, `food.rs`,
+  `health.rs`, `life_store.rs`. Its data stays Life Studio's own file — `<sync folder>/Life Studio/life.json`, else
+  Life Studio's data folder (`com.studiofamily.lifestudio`) — so nothing is lost and the separate Life Studio still works
 
 The plan is saved in the app's data folder (`plan.json`, the previous version as `plan.bak`); a `plan.json` next to the
 program is used instead (portable, e.g. on a USB stick).

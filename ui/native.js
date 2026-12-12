@@ -35,6 +35,8 @@
     for (const it of items) if (it || (clean.length && clean[clean.length - 1])) clean.push(it);
     while (clean.length && !clean[clean.length - 1]) clean.pop();
     if (!clean.length || !invoke) return;
+    // A page in a frame (Plan Studio's tab „Leben“) shares the window: only the page that opened the menu answers it.
+    try { window.top.__nativeMenuOwner = window; } catch (e) {}
     invoke('context_menu', {items: clean.map(i => i ? {id: i.id, label: i.label, enabled: i.enabled !== false, checked: i.checked, accel: i.accel || null} : {})})
       .catch(() => {});
   }
@@ -69,10 +71,11 @@
     const win = window.__TAURI__.window.getCurrentWindow(), titleEl = document.querySelector('title');
     let lastTitle = '';
     const syncTitle = () => { const t = document.title; if (t && t !== lastTitle) { lastTitle = t; win.setTitle(t).catch(() => {}); } };
-    if (titleEl) new MutationObserver(syncTitle).observe(titleEl, {childList: true, characterData: true, subtree: true});
-    syncTitle();
+    if (titleEl && window.top === window) new MutationObserver(syncTitle).observe(titleEl, {childList: true, characterData: true, subtree: true});
+    if (window.top === window) syncTitle();
     // The window / taskbar / Dock icon follows the theme: see applogo.js.
     window.__TAURI__.event.listen('context-menu', ev => {
+      try { if (window.top.__nativeMenuOwner && window.top.__nativeMenuOwner !== window) return; } catch (e) {}
       const id = String(ev.payload);
       if (id.startsWith('native:')) nativeAction(id.slice(7));
       else if (handler) handler(id);

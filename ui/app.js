@@ -996,6 +996,8 @@ const subjectOptions = (cur, plain = false) => {
 const groupList = () => `<datalist id="groupList">${groups().map(g => `<option value="${esc(g)}">`).join('')}</datalist>`;
 
 function renderView() {
+  // The tab „Leben“ shows its own frame; the school view is drawn again when it comes back (setView).
+  if (inLife()) { buildRail(); return; }
   const v = $('#view');
   const focus = document.activeElement && document.activeElement.id;
   const keep = {title: $('#qTitle') && $('#qTitle').value, subject: $('#qSubject') && $('#qSubject').value};
@@ -1011,7 +1013,7 @@ function renderView() {
   if ($('#qDate') && !$('#qDate').value) $('#qDate').value = settings.view === 'grades' ? today() : addDays(today(), 7);
   if (focus && $('#' + focus)) $('#' + focus).focus();
   if ($('#drillIn')) $('#drillIn').focus();
-  $$('#tools .ibtn.view').forEach(b => b.classList.toggle('active', b.dataset.act === 'viewStudy' ? isLearnView(settings.view) : b.dataset.act === 'view' + settings.view[0].toUpperCase() + settings.view.slice(1)));
+  if (!inLife()) $$('#tools .ibtn.view').forEach(b => b.classList.toggle('active', b.dataset.act === 'viewStudy' ? isLearnView(settings.view) : b.dataset.act === 'view' + settings.view[0].toUpperCase() + settings.view.slice(1)));
 }
 /* The panel on the right: details of what is selected (or of the selected timetable cell). */
 function renderDetails() {
@@ -1177,7 +1179,11 @@ function updateStatus() {
   $('#stTasks').textContent = t('st.tasks', {n: open});
   $('#stNext').textContent = next ? t('st.next', {what: [t('type.' + next.type), (subj(next.subject) || {}).name].filter(Boolean).join(' '), when: relDay(next.date)}) : '';
   $('#stDate').textContent = fmtDate(d, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-  $('#apptitle').textContent = `${t('view.' + settings.view)}  —  Plan Studio`;
+  $('#apptitle').textContent = `${inLife() ? t('mode.life') : t('view.' + settings.view)}  —  Plan Studio`;
+  if (inLife() && lifeSt) {
+    st.className = 'st-state' + (lifeSt.busy ? ' dirty' : ''); st.textContent = lifeSt.state;
+    $('#stTasks').textContent = lifeSt.goal; $('#stNext').textContent = lifeSt.info;
+  }
   document.title = 'Plan Studio';
   syncDisabled();
 }
@@ -1570,7 +1576,7 @@ async function ask(message) { return invoke ? invoke('confirm', {title: t('confi
 function print() { const v = settings.view; if (v !== 'week' && v !== 'tasks' && v !== 'events' && !isCalView(v)) setView('week'); setTimeout(() => invoke ? invoke('print_page').catch(e => toast(String(e))) : window.print(), 200); }
 
 /* ================= Actions, menus, shortcuts ================= */
-function setView(v) { settings.view = v; settings[isCalView(v) ? 'lastCal' : 'lastSchool'] = v; if (isLearnView(v)) settings.lastLearn = v; if (sel && sel.kind === 'cell' && v !== 'week') sel = null; saveSettings(); renderAll(); }
+function setView(v) { if (settings.life) { settings.life = false; applyLife(); } settings.view = v; settings[isCalView(v) ? 'lastCal' : 'lastSchool'] = v; if (isLearnView(v)) settings.lastLearn = v; if (sel && sel.kind === 'cell' && v !== 'week') sel = null; saveSettings(); renderAll(); }
 /* ================= AI for school (ai.js) ================= */
 /* Plan Studio asks Claude itself now (before: through Agent Studio). Homework and dates can be entered in your own
    words ("Maths p. 34 by Thursday") — Claude reads them and sends back entries, which you take over with one click;
@@ -2293,6 +2299,10 @@ const A = {
   coachAnalyse: () => Coach.openAnalyse(),
   modeSchool: () => setView(settings.lastSchool && VIEWS[settings.lastSchool] && !isCalView(settings.lastSchool) ? settings.lastSchool : 'today'),
   modeCalendar: () => setView(isCalView(settings.lastCal) ? settings.lastCal : 'calMonth'),
+  modeLife: () => setLife(),
+  lifeToday: () => setLife('today'), lifeFood: () => setLife('food'), lifeGym: () => setLife('gym'), lifeBody: () => setLife('body'), lifeHealth: () => setLife('health'),
+  lifeAdd: () => { setLife(); const go = () => { const app = lifeApp(); if (app) app.openPicker(); else setTimeout(go, 200); }; go(); },
+  lifeSettings: () => { setLife(); const app = lifeApp(); if (app) app.openSettings(); },
   viewCalMonth: () => setView('calMonth'), viewCalAgenda: () => setView('calAgenda'),
   newAppt: () => {
     if (!inCal()) setView(isCalView(settings.lastCal) ? settings.lastCal : 'calMonth');
@@ -2339,7 +2349,7 @@ const MENUS = [
   ['file', [['importPlan', 'Ctrl+O'], ['exportBackup', 'Ctrl+S'], '-', ['exportIcs', 'Ctrl+E'], ['print', 'Ctrl+P']]],
   ['edit', [['undo', 'Ctrl+Z', null, false, ['Ctrl+Shift+Z']], ['redo', 'Ctrl+Y'], '-', ['deleteSel', 'Delete', null, true]]],
   ['plan', [['newTask', 'Ctrl+N'], ['newEvent', 'Ctrl+Shift+N'], ['newGrade', 'Ctrl+G'], ['newDeck', 'Ctrl+L'], ['newFolder'], ['searchCards', 'Ctrl+F'], ['newSubject'], ['newAppt', 'Ctrl+T'], '-', ['coachAnalyse'], ['agentStudy'], ['aiSettings'], '-', ['gradeSettings'], ['timetableSettings'], ['calendarSettings'], ['refreshCalendars', 'F5']]],
-  ['view', [['modeSchool', 'Ctrl+1', () => !inCal()], ['modeCalendar', 'Ctrl+2', () => inCal()], '-', ['viewToday', 'Alt+1', () => settings.view === 'today'], ['viewWeek', 'Alt+2', () => settings.view === 'week'], ['viewTasks', 'Alt+3', () => settings.view === 'tasks'],
+  ['view', [['modeSchool', 'Ctrl+1', () => !inCal() && !inLife()], ['modeCalendar', 'Ctrl+2', () => inCal() && !inLife()], ['modeLife', 'Ctrl+3', () => inLife()], '-', ['viewToday', 'Alt+1', () => settings.view === 'today'], ['viewWeek', 'Alt+2', () => settings.view === 'week'], ['viewTasks', 'Alt+3', () => settings.view === 'tasks'],
     ['viewEvents', 'Alt+4', () => settings.view === 'events'], ['viewSubjects', 'Alt+5', () => settings.view === 'subjects'], ['viewGrades', 'Alt+6', () => settings.view === 'grades'], '-', ['viewStudy', 'Ctrl+Shift+S', () => isLearnView(settings.view)], ['viewLearn', 'Alt+7', () => settings.view === 'learn'], ['viewPlans', 'Ctrl+Shift+P', () => settings.view === 'plans'], ['viewTutor', 'Ctrl+Shift+L', () => settings.view === 'tutor'], ['viewCoach', 'Ctrl+Shift+T', () => settings.view === 'coach'], ['viewFiles', 'Alt+8', () => settings.view === 'files'], '-',
     ['viewCalMonth', 'Alt+9', () => settings.view === 'calMonth'], ['viewCalAgenda', 'Alt+0', () => settings.view === 'calAgenda'], '-',
     ['togglePanels', 'Ctrl+\\', () => settings.dock], ['toggleAutoHide', null, () => settings.autoHide]]],
@@ -2401,6 +2411,12 @@ const ICONS = {
   calMonth: SV('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13h.01M12 13h.01M16.5 13h.01M7.5 17h.01M12 17h.01"/>'),
   calAgenda: SV('<path d="M8 6h13M8 12h13M8 18h13"/><rect x="2.5" y="4.5" width="3" height="3" rx=".5"/><rect x="2.5" y="10.5" width="3" height="3" rx=".5"/><rect x="2.5" y="16.5" width="3" height="3" rx=".5"/>'),
   school: SV('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/>'),
+  lifeTab: SV('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  lifeToday: SV('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/><path d="M12 8v4l3 2"/>'),
+  lifeFood: SV('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/>'),
+  lifeGym: SV('<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>'),
+  lifeBody: SV('<circle cx="12" cy="5" r="2.5"/><path d="M5 9h14M12 9v6M12 15l-3 6M12 15l3 6"/>'),
+  lifeHealth: SV('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M5 12h3l2-3 2 5 2-2h5"/>'),
   tutor: SV('<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-4 4v-4H6a2 2 0 0 1-2-2z"/><path d="M9.5 8a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.3M12 13.5v.01"/>'),
   coach: SV('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M8.5 17h7"/>'),
   files: SV('<path d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
@@ -2422,21 +2438,54 @@ function makeBtn(act, html, cls = '') {
   b.className = 'ibtn' + (cls ? ' ' + cls : ''); b.innerHTML = html; b.title = tip(act); b.dataset.act = act;
   return b;
 }
-/* The tool rail and the tabs Schule | Kalender: each tab has its own views. */
+/* ================= Life mode ================= */
+/* The third tab „Leben“: nutrition, training and body (formerly the app Life Studio). It lives in ui/life/ and runs in a
+   frame that is made once and then kept (a running workout, the rest timer, the fasting clock go on while another tab
+   is shown). Plan Studio gives it the title bar, the tool rail and the status bar; the frame tells which of its views is
+   shown (lifeChanged) and how saving goes (lifeStatus). Its data is its own file (src-tauri/src/life.rs). */
+const LIFE_VIEWS = [['today', 'lifeToday', 'lifeToday'], ['food', 'lifeFood', 'lifeFood'], ['gym', 'lifeGym', 'lifeGym'], ['body', 'lifeBody', 'lifeBody'], ['health', 'lifeHealth', 'lifeHealth']];
+const inLife = () => !!settings.life;
+let lifeFrame = null, lifeView = '', lifeSt = null;
+const lifeApp = () => lifeFrame && lifeFrame.contentWindow && lifeFrame.contentWindow.__lf;
+function applyLife() {
+  document.body.classList.toggle('life', inLife());
+  if (inLife() && !lifeFrame) {
+    lifeFrame = document.createElement('iframe');
+    lifeFrame.id = 'lifeFrame'; lifeFrame.src = 'life/index.html'; lifeFrame.title = t('mode.life');
+    $('.center').append(lifeFrame);
+  }
+  if (inLife() && lifeFrame) setTimeout(() => { try { lifeFrame.contentWindow.focus(); } catch (e) {} }, 0);
+  buildRail(); updateStatus();
+}
+function setLife(v) {
+  if (!settings.life) { settings.life = true; saveSettings(); applyLife(); }
+  const app = lifeApp();
+  if (v && app) app.setView(v);
+}
+window.lifeChanged = v => { lifeView = v; if (inLife()) buildRail(true); };
+window.lifeStatus = st => { lifeSt = st; if (inLife()) updateStatus(); };
+window.lifeKey = combo => run({'Ctrl+1': 'modeSchool', 'Ctrl+2': 'modeCalendar', 'Ctrl+3': 'modeLife'}[combo]);
+
+/* The tool rail and the tabs Schule | Kalender | Leben: each tab has its own views. */
 let railMode = null;
 function buildRail(force = false) {
-  const mode = inCal() ? 'calendar' : 'school';
+  const mode = inLife() ? 'life' : inCal() ? 'calendar' : 'school';
   if (!force && mode === railMode) return;
   railMode = mode;
   const tools = $('#tools'); tools.innerHTML = '';
-  (mode === 'calendar' ? [['viewCalMonth', 'calMonth'], ['viewCalAgenda', 'calAgenda']]
+  (mode === 'life' ? LIFE_VIEWS.map(([, a, i]) => [a, i]) : mode === 'calendar' ? [['viewCalMonth', 'calMonth'], ['viewCalAgenda', 'calAgenda']]
     : [['viewToday', 'today'], ['viewWeek', 'week'], ['viewTasks', 'tasks'], ['viewEvents', 'events'], ['viewGrades', 'grades'], ['viewStudy', 'study'], ['viewSubjects', 'subjects']])
     .forEach(([a, i]) => tools.append(makeBtn(a, ICONS[i], 'view')));
   if (mode === 'calendar') tools.append(makeBtn('calendarSettings', ICONS.gear));
-  $('#modeTabs').innerHTML = [['school', 'modeSchool'], ['calendar', 'modeCalendar']].map(([m, act]) =>
-    `<div class="tab${m === mode ? ' active' : ''}" data-act="${act}" title="${esc(tip(act))}">${ICONS[m === 'school' ? 'school' : 'calMonth']}<span class="name">${esc(t('mode.' + m))}</span></div>`).join('');
+  if (mode === 'life') {
+    tools.append(makeBtn('lifeSettings', ICONS.gear));
+    LIFE_VIEWS.forEach(([v, a]) => { const b = tools.querySelector(`[data-act="${a}"]`); if (b) b.classList.toggle('active', v === lifeView); });
+  }
+  $('#modeTabs').innerHTML = [['school', 'modeSchool', 'school'], ['calendar', 'modeCalendar', 'calMonth'], ['life', 'modeLife', 'lifeTab']].map(([m, act, icon]) =>
+    `<div class="tab${m === mode ? ' active' : ''}" data-act="${act}" title="${esc(tip(act))}">${ICONS[icon]}<span class="name">${esc(t('mode.' + m))}</span></div>`).join('');
   const cta = $('.menubar .cta');
-  cta.dataset.act = mode === 'calendar' ? 'newAppt' : 'newTask'; cta.dataset.i18n = mode === 'calendar' ? 'ui.ctaAppt' : 'ui.ctaTask'; cta.textContent = t(cta.dataset.i18n);
+  const [ca, ci] = mode === 'life' ? ['lifeAdd', 'ui.ctaFood'] : mode === 'calendar' ? ['newAppt', 'ui.ctaAppt'] : ['newTask', 'ui.ctaTask'];
+  cta.dataset.act = ca; cta.dataset.i18n = ci; cta.textContent = t(ci);
   syncDisabled();
 }
 function buildToolbars() {
@@ -2863,6 +2912,7 @@ window.__pl = {AI, Files, get plan() { return plan; }, get sel() { return sel; }
   booted = true;
   applySettings();
   renderAll();
+  if (inLife()) applyLife();
   AI.init();
   // The date changes at midnight; the current period every few minutes.
   setInterval(() => { checkRemind(); if (!typing()) { renderView(); updateStatus(); } }, 60000);

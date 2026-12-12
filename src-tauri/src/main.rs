@@ -6,6 +6,10 @@ mod ai;
 mod caldav;
 mod files;
 mod feed;
+mod food;
+mod health;
+mod life;
+mod life_store;
 mod agentlink;
 mod mcp;
 mod mcp_tools;
@@ -298,7 +302,28 @@ fn main() {
             context_menu,
             clipboard_read,
             clipboard_write,
-            notify
+            notify,
+            life::life_texts,
+            life::data_load,
+            life::data_save,
+            life::data_stamp,
+            life::inbox_take,
+            life::data_folder_open,
+            life::food_search,
+            life::food_product,
+            life::health_pick,
+            life::health_import,
+            life::bridge_info,
+            life::bridge_pick,
+            life::bridge_write,
+            life::bridge_read,
+            life::bridge_open,
+            life::hk_status,
+            life::hk_authorize,
+            life::hk_read,
+            life::hk_write,
+            life::life_export_file,
+            life::life_import_file
         ])
         .build(tauri::generate_context!())
         .expect("error while building Plan Studio");

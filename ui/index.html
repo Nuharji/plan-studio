@@ -503,6 +503,10 @@ input[type=date],input[type=time]{color-scheme:light dark}
 .cm-d .ev{display:block;margin:0 0 3px;font-size:11px;padding:2px 5px;border-radius:5px;border-left:3px solid var(--dim);background:var(--card-bg,var(--bg));color:var(--strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .cm-d .ev:hover,.cm-d .ev.on{outline:1px solid var(--accent)}
 .cm-d .ev.cal{cursor:default;opacity:.85}.cm-d .ev.cal:hover{outline:0}
+/* Tab „Leben“ (ui/life/, in a frame): it brings its own work area and panels. */
+#lifeFrame{display:none;flex:1;width:100%;min-height:0;border:0;background:var(--bg)}
+body.life #lifeFrame{display:block}
+body.life #view,body.life #dock{display:none!important}
 .cm-d .ev small{opacity:.75;font-variant-numeric:tabular-nums}
 .cm-d .ev.exam b,.cm-d .ev.test b{color:var(--danger)}
 .cm-more{display:block;font-size:10.5px;color:var(--dim);padding:0 4px}

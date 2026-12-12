@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.22.0 — 2026-12-12
+- New: **Life Studio is now part of Plan Studio** — a third tab **„Leben“ / Life** next to School and Calendar (tab bar,
+  View menu or Ctrl+3): today's calories, macros, meals, water, activity, weight and fasting; the food diary with
+  built-in foods, Open Food Facts (name or barcode), own foods and recipes; training with sets, rest timer, records and
+  muscle map; body (weight, measurements); Apple Health (export and Shortcuts bridge). Its views are in the tool rail,
+  „+ Food“ in the title bar adds food, the gear opens its settings; theme, layout and language follow Plan Studio. The
+  tab stays loaded, so a running workout, the rest timer and the fasting clock go on while you are in another tab.
+- Your Life Studio data is used as it is (`<sync folder>/Life Studio/life.json`, else Life Studio's data folder) — no
+  import needed, and the separate Life Studio app keeps working with the same data.
+
 ## 1.21.0 — 2026-12-12
 - Changed: **Learn is one place** — flashcards, study plans, study help, test coach and files are now tabs of a single
   view "Learn" (one button in the rail, View menu or Ctrl+Shift+S; it opens the tab you used last). The tabs keep their
