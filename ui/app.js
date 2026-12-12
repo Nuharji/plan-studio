@@ -436,6 +436,11 @@ const calRow = e => `<div class="row" title="${esc(e.cal.name)}${e.location ? ' 
    switched on — the school's exams and dates. */
 const CAL_VIEWS = ['calMonth', 'calAgenda'];
 const isCalView = v => CAL_VIEWS.includes(v);
+/* Everything about learning lives in one view "Lernen" with tabs: flashcards, study plans, study help, test coach, files. */
+const LEARN_TABS = [['learn', 'viewLearn', 'learnTab.cards'], ['plans', 'viewPlans', 'learnTab.plans'], ['tutor', 'viewTutor', 'learnTab.tutor'], ['coach', 'viewCoach', 'learnTab.coach'], ['files', 'viewFiles', 'learnTab.files']];
+const isLearnView = v => LEARN_TABS.some(x => x[0] === v);
+const learnTabsHtml = () => `<div class="seg learn-tabs">${LEARN_TABS.map(([v, act, key]) =>
+  `<button class="${settings.view === v ? 'active' : ''}" data-act="${act}" title="${esc(tip(act))}">${ICONS[v]}<span>${esc(t(key))}</span></button>`).join('')}</div>`;
 const inCal = () => isCalView(settings.view);
 const appts = () => plan.appts || [];
 const REPEATS = ['', 'weekly', 'monthly', 'yearly'];
@@ -997,7 +1002,7 @@ function renderView() {
   const keepIn = ['qFront', 'qBack', 'drillIn'].map(id => [id, $('#' + id) && $('#' + id).value]);
   if (!VIEWS[settings.view]) settings.view = 'today';
   buildRail();
-  v.innerHTML = VIEWS[settings.view]();
+  v.innerHTML = (isLearnView(settings.view) && !(settings.view === 'learn' && drill) ? learnTabsHtml() : '') + VIEWS[settings.view]();
   keepIn.forEach(([id, val]) => { if (val && $('#' + id)) $('#' + id).value = val; });
   // Quick-add fields keep what was being typed when the view is redrawn.
   if (keep.title && $('#qTitle')) $('#qTitle').value = keep.title;
@@ -1006,7 +1011,7 @@ function renderView() {
   if ($('#qDate') && !$('#qDate').value) $('#qDate').value = settings.view === 'grades' ? today() : addDays(today(), 7);
   if (focus && $('#' + focus)) $('#' + focus).focus();
   if ($('#drillIn')) $('#drillIn').focus();
-  $$('#tools .ibtn.view').forEach(b => b.classList.toggle('active', b.dataset.act === 'view' + settings.view[0].toUpperCase() + settings.view.slice(1)));
+  $$('#tools .ibtn.view').forEach(b => b.classList.toggle('active', b.dataset.act === 'viewStudy' ? isLearnView(settings.view) : b.dataset.act === 'view' + settings.view[0].toUpperCase() + settings.view.slice(1)));
 }
 /* The panel on the right: details of what is selected (or of the selected timetable cell). */
 function renderDetails() {
@@ -1185,6 +1190,12 @@ view.addEventListener('click', e => {
   if (sd) { const x = sessions().find(y => y.id === sd.dataset.sdone); if (x) change(() => { x.done = sd.checked; }); return; }
   const tm = e.target.closest('[data-timer]');
   if (tm) { startTimer(tm.dataset.timer); return; }
+  const pf = e.target.closest('[data-plan-for]');
+  if (pf) { const ev = eventOf(pf.dataset.planFor); if (!ev) return; const r = planStudy(ev); change(() => { plan.study = r.list; }); toast(r.made ? t('study.planned', {n: r.made}) : t('study.noDays')); return; }
+  const od = settings.view === 'plans' && e.target.closest('[data-open-deck]');
+  if (od) { openDeck(od.dataset.openDeck); return; }
+  const nf = settings.view === 'plans' && e.target.closest('[data-deck-for]'), nev = nf && eventOf(nf.dataset.deckFor);
+  if (nev) { newDeck({name: [nev.title || t('type.' + nev.type), (subj(nev.subject) || {}).name].filter(Boolean).join(' · '), subject: nev.subject || '', event: nev.id}); return; }
   const done = e.target.closest('[data-done]');
   if (done) { const x = plan.tasks.find(y => y.id === done.dataset.done); change(() => { x.done = done.checked; }); return; }
   if (e.target.id === 'showDone') { settings.showDone = e.target.checked; saveSettings(); renderView(); return; }
@@ -1559,7 +1570,7 @@ async function ask(message) { return invoke ? invoke('confirm', {title: t('confi
 function print() { const v = settings.view; if (v !== 'week' && v !== 'tasks' && v !== 'events' && !isCalView(v)) setView('week'); setTimeout(() => invoke ? invoke('print_page').catch(e => toast(String(e))) : window.print(), 200); }
 
 /* ================= Actions, menus, shortcuts ================= */
-function setView(v) { settings.view = v; settings[isCalView(v) ? 'lastCal' : 'lastSchool'] = v; if (sel && sel.kind === 'cell' && v !== 'week') sel = null; saveSettings(); renderAll(); }
+function setView(v) { settings.view = v; settings[isCalView(v) ? 'lastCal' : 'lastSchool'] = v; if (isLearnView(v)) settings.lastLearn = v; if (sel && sel.kind === 'cell' && v !== 'week') sel = null; saveSettings(); renderAll(); }
 /* ================= AI for school (ai.js) ================= */
 /* Plan Studio asks Claude itself now (before: through Agent Studio). Homework and dates can be entered in your own
    words ("Maths p. 34 by Thursday") — Claude reads them and sends back entries, which you take over with one click;
@@ -1931,6 +1942,29 @@ function drillKey(e) {
   return false;
 }
 
+/* ----- Study plans: every coming exam, test or talk with its plan, topics and sessions ----- */
+VIEWS.plans = function () {
+  const d = today(), list = plan.events.filter(e => STUDY_TYPES.includes(e.type) && validIso(e.date) && e.date >= d).sort((a, b) => a.date.localeCompare(b.date));
+  const week = learnedSince(mondayOf(d)), total = Object.values(week).reduce((a, b) => a + b, 0);
+  const card = e => {
+    const ss = sessions().filter(x => x.event === e.id), open = ss.filter(x => !x.done), pr = topicProgress(e), s = subj(e.subject);
+    const done = ss.filter(x => x.done).reduce((n, x) => n + x.minutes, 0), all = ss.reduce((n, x) => n + x.minutes, 0);
+    const ks = decks().filter(k => k.event === e.id || (!k.event && e.subject && k.subject === e.subject));
+    return `<div class="pcard plan-card"><h2 class="plan-head" data-event="${e.id}">${typeBadge(e.type)}${chip(s)}<span class="grow">${esc(e.title || (s || {}).name || t('type.' + e.type))}</span>${dueBadge(e.date, false)}</h2>
+      <div class="meta">${esc(fmtDate(e.date))}${e.time ? ' · ' + esc(e.time) : ''}${all ? ' · ' + esc(t('plans.minutes', {done, all})) : ''}${pr != null ? ' · ' + esc(t('plans.topics', {p: pr})) : ''}</div>
+      ${all ? `<div class="prog"><i style="width:${Math.round(done / all * 100)}%"></i></div>` : ''}
+      ${open.length ? open.slice(0, 6).map(studyRow).join('') + (open.length > 6 ? `<div class="meta">${esc(t('plans.more', {n: open.length - 6}))}</div>` : '') : `<div class="empty-s">${esc(t(ss.length ? 'plans.allDone' : 'plans.noPlan'))}</div>`}
+      <p class="pick-btns"><button class="btn-sm primary" data-plan-for="${e.id}">${esc(t(ss.length ? 'study.replan' : 'study.makePlan'))}</button>
+        ${ks.map(k => `<button class="btn-sm" data-open-deck="${k.id}">🗂 ${esc(k.name)}${dueCards(k).length ? ` (${dueCards(k).length})` : ''}</button>`).join('')}
+        <button class="btn-sm" data-deck-for="${e.id}">${esc(t('learn.deckFor'))}</button></p></div>`;
+  };
+  return `<div class="view-title"><h1>${esc(t('view.plans'))}</h1><span class="sub">${esc(t('plans.hint'))}</span></div>
+    <p class="pick-btns"><button class="btn-sm" data-act="newEvent">${esc(t('plans.newExam'))}</button><button class="btn-sm" data-act="agentStudy">${esc(t('a.agentStudy'))}</button><button class="btn-sm" data-act="studySettings">${esc(t('a.studySettings'))}</button></p>
+    <div class="cards">${total ? `<div class="pcard"><h2>${esc(t('study.week', {n: total}))}</h2><div class="study-bars">${Object.entries(week).sort((a, b) => b[1] - a[1]).map(([sid, n]) => { const x = subj(sid) || {name: t('ui.noSubject'), color: '#888'};
+      return `<div class="sb-row"><span class="sb-name">${esc(x.name)}</span><span class="sb-bar"><i style="width:${Math.round(n / Math.max(...Object.values(week)) * 100)}%;background:${x.color}"></i></span><span class="meta">${esc(t('study.min', {n}))}</span></div>`; }).join('')}</div></div>` : ''}
+    ${list.map(card).join('') || `<div class="empty-s">${esc(t('plans.none'))}</div>`}</div>`;
+};
+
 /* ----- The Learn view: all decks, or one deck with its cards ----- */
 VIEWS.learn = function () {
   if (drill) return drillHtml();
@@ -2250,9 +2284,12 @@ const A = {
   },
   agentStudy: () => { toast(t('ai.working')); AI.studyPlan(); },
   aiSettings: () => openSettings('ai'),
+  studySettings: () => openSettings('study'),
   viewFiles: () => setView('files'),
   viewCoach: () => setView('coach'),
   viewTutor: () => setView('tutor'),
+  viewPlans: () => setView('plans'),
+  viewStudy: () => { if (!isLearnView(settings.view)) setView(isLearnView(settings.lastLearn) ? settings.lastLearn : 'learn'); },
   coachAnalyse: () => Coach.openAnalyse(),
   modeSchool: () => setView(settings.lastSchool && VIEWS[settings.lastSchool] && !isCalView(settings.lastSchool) ? settings.lastSchool : 'today'),
   modeCalendar: () => setView(isCalView(settings.lastCal) ? settings.lastCal : 'calMonth'),
@@ -2303,7 +2340,7 @@ const MENUS = [
   ['edit', [['undo', 'Ctrl+Z', null, false, ['Ctrl+Shift+Z']], ['redo', 'Ctrl+Y'], '-', ['deleteSel', 'Delete', null, true]]],
   ['plan', [['newTask', 'Ctrl+N'], ['newEvent', 'Ctrl+Shift+N'], ['newGrade', 'Ctrl+G'], ['newDeck', 'Ctrl+L'], ['newFolder'], ['searchCards', 'Ctrl+F'], ['newSubject'], ['newAppt', 'Ctrl+T'], '-', ['coachAnalyse'], ['agentStudy'], ['aiSettings'], '-', ['gradeSettings'], ['timetableSettings'], ['calendarSettings'], ['refreshCalendars', 'F5']]],
   ['view', [['modeSchool', 'Ctrl+1', () => !inCal()], ['modeCalendar', 'Ctrl+2', () => inCal()], '-', ['viewToday', 'Alt+1', () => settings.view === 'today'], ['viewWeek', 'Alt+2', () => settings.view === 'week'], ['viewTasks', 'Alt+3', () => settings.view === 'tasks'],
-    ['viewEvents', 'Alt+4', () => settings.view === 'events'], ['viewSubjects', 'Alt+5', () => settings.view === 'subjects'], ['viewGrades', 'Alt+6', () => settings.view === 'grades'], ['viewLearn', 'Alt+7', () => settings.view === 'learn'], ['viewFiles', 'Alt+8', () => settings.view === 'files'], ['viewCoach', 'Ctrl+Shift+T', () => settings.view === 'coach'], ['viewTutor', 'Ctrl+Shift+L', () => settings.view === 'tutor'], '-',
+    ['viewEvents', 'Alt+4', () => settings.view === 'events'], ['viewSubjects', 'Alt+5', () => settings.view === 'subjects'], ['viewGrades', 'Alt+6', () => settings.view === 'grades'], '-', ['viewStudy', 'Ctrl+Shift+S', () => isLearnView(settings.view)], ['viewLearn', 'Alt+7', () => settings.view === 'learn'], ['viewPlans', 'Ctrl+Shift+P', () => settings.view === 'plans'], ['viewTutor', 'Ctrl+Shift+L', () => settings.view === 'tutor'], ['viewCoach', 'Ctrl+Shift+T', () => settings.view === 'coach'], ['viewFiles', 'Alt+8', () => settings.view === 'files'], '-',
     ['viewCalMonth', 'Alt+9', () => settings.view === 'calMonth'], ['viewCalAgenda', 'Alt+0', () => settings.view === 'calAgenda'], '-',
     ['togglePanels', 'Ctrl+\\', () => settings.dock], ['toggleAutoHide', null, () => settings.autoHide]]],
   ['settings', [['settings', 'Ctrl+,'], '-', '#menu.language',
@@ -2367,6 +2404,8 @@ const ICONS = {
   tutor: SV('<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-4 4v-4H6a2 2 0 0 1-2-2z"/><path d="M9.5 8a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.3M12 13.5v.01"/>'),
   coach: SV('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M8.5 17h7"/>'),
   files: SV('<path d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+  study: SV('<path d="M2 8.5 12 4l10 4.5-10 4.5z"/><path d="M6 10.5v5c3 2.5 9 2.5 12 0v-5"/><path d="M12 13v7"/>'),
+  plans: SV('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13.5l1.5 1.5 3-3M14 14h3M7.5 18h9"/>'),
   learn: SV('<rect x="2.5" y="7" width="14" height="13" rx="2"/><path d="M7.5 7V5.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3"/><path d="M6 13.5h7"/>'),
   open: SV('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   save: SV('<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/>'),
@@ -2391,7 +2430,7 @@ function buildRail(force = false) {
   railMode = mode;
   const tools = $('#tools'); tools.innerHTML = '';
   (mode === 'calendar' ? [['viewCalMonth', 'calMonth'], ['viewCalAgenda', 'calAgenda']]
-    : [['viewToday', 'today'], ['viewWeek', 'week'], ['viewTasks', 'tasks'], ['viewEvents', 'events'], ['viewGrades', 'grades'], ['viewLearn', 'learn'], ['viewTutor', 'tutor'], ['viewCoach', 'coach'], ['viewFiles', 'files'], ['viewSubjects', 'subjects']])
+    : [['viewToday', 'today'], ['viewWeek', 'week'], ['viewTasks', 'tasks'], ['viewEvents', 'events'], ['viewGrades', 'grades'], ['viewStudy', 'study'], ['viewSubjects', 'subjects']])
     .forEach(([a, i]) => tools.append(makeBtn(a, ICONS[i], 'view')));
   if (mode === 'calendar') tools.append(makeBtn('calendarSettings', ICONS.gear));
   $('#modeTabs').innerHTML = [['school', 'modeSchool'], ['calendar', 'modeCalendar']].map(([m, act]) =>

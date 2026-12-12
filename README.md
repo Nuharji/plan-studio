@@ -23,6 +23,8 @@ and controls as the other Studio apps.
 - **Elective areas:** chosen once or anew every week (each date on its own, "not taking part" too), offers with category,
   week type and the slots they are given in, a deadline and weekly rules ("at least 1 from Languages"); Today reminds you
   of open choices
+- **Learn** (one place in the rail, Ctrl+Shift+S): flashcards, study plans, study help, test coach and files as tabs of
+  one view; the study plans tab shows every coming exam, test or presentation with its plan, progress and decks
 - **Study planner:** topics to tick off per exam, test or presentation, a study plan spread over the days before it
   (minutes per day, other exams included, after school), "Study today" with a study timer and minutes learned per subject
 - **Learn:** flashcards and vocabulary in decks (per subject, and for an exam if you like): type them in, paste a list

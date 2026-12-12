@@ -298,6 +298,12 @@ select:focus,input:focus{border-color:var(--accent)}
 .seg button:hover{background:var(--hover)}
 .seg button.active{background:var(--seg-active);color:var(--strong);font-weight:600}
 .seg.small button{height:26px;padding:0 14px}
+.learn-tabs{display:flex;width:max-content;max-width:100%;overflow-x:auto;margin:0 0 14px}
+.learn-tabs button{display:inline-flex;align-items:center;gap:6px;height:28px;white-space:nowrap}
+.learn-tabs svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.plan-card .plan-head{cursor:pointer;gap:6px}
+.plan-card .prog{margin:6px 0}
+@media print{.learn-tabs{display:none}}
 
 /* Buttons and fields */
 .field-in{background:var(--input-bg);color:var(--text);border:1px solid var(--input-border);border-radius:var(--radius);height:26px;padding:0 8px;font:inherit;outline:0;width:200px}

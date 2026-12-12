@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.0 — 2026-12-12
+- Changed: **Learn is one place** — flashcards, study plans, study help, test coach and files are now tabs of a single
+  view "Learn" (one button in the rail, View menu or Ctrl+Shift+S; it opens the tab you used last). The tabs keep their
+  shortcuts (Alt+7 flashcards, Ctrl+Shift+P study plans, Ctrl+Shift+L study help, Ctrl+Shift+T test coach, Alt+8 files).
+- New: **Study plans** tab — every coming exam, test or presentation with its open study sessions (tick off or start the
+  timer right there), minutes learned of the plan, topic progress and its decks; make or redo a plan with one click,
+  start a deck for it, ask Claude for a plan or open the study plan settings. Minutes learned this week per subject on top.
+
 ## 1.20.0 — 2026-12-11
 - New: **Study help** (rail, View menu or Ctrl+Shift+L) — the learning tools of a study app in one place:
   - **AI tutor**: ask anything for school, per subject and in a mode — explain, solve step by step, only hints (you find
