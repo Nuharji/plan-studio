@@ -432,7 +432,7 @@ const calRow = e => `<div class="row" title="${esc(e.cal.name)}${e.location ? ' 
 
 /* ================= Calendar mode ================= */
 /* The second tab next to school: just a calendar. Own appointments (plan.appts: title, date [– dateTo], time – end,
-   place, repeat weekly / monthly / yearly [until], color, notes), together with the linked calendars and — when
+   place, repeat daily / weekly / monthly / yearly [every n, weekdays, until, skipped dates], color, notes), together with the linked calendars and — when
    switched on — the school's exams and dates. */
 const CAL_VIEWS = ['calMonth', 'calAgenda'];
 const isCalView = v => CAL_VIEWS.includes(v);
@@ -443,31 +443,47 @@ const learnTabsHtml = () => `<div class="seg learn-tabs">${LEARN_TABS.map(([v, a
   `<button class="${settings.view === v ? 'active' : ''}" data-act="${act}" title="${esc(tip(act))}">${ICONS[v]}<span>${esc(t(key))}</span></button>`).join('')}</div>`;
 const inCal = () => isCalView(settings.view);
 const appts = () => plan.appts || [];
-const REPEATS = ['', 'weekly', 'monthly', 'yearly'];
+const REPEATS = ['', 'daily', 'weekly', 'monthly', 'yearly'];
 const APPT_COLOR = '#0ea5e9';
 let calMonth = '', calDay = '';
 const firstOfMonth = iso => iso.slice(0, 8) + '01';
 const addMonths = (iso, n) => { const d = dateOf(firstOfMonth(iso)); d.setMonth(d.getMonth() + n); return isoOf(d); };
+/* Repeat rule of an appointment: repeat daily / weekly / monthly / yearly, every `every` days / weeks / months / years,
+   weekly on the weekdays `days` (0 = Monday; none chosen = the weekday of the first date), up to `until`, without the
+   single dates in `skip` (occurrences deleted one by one). */
+const apptEvery = a => clamp(Math.round(+a.every) || 1, 1, 99);
+const apptDays = a => Array.isArray(a.days) && a.days.length ? [...a.days].sort() : validIso(a.date) ? [weekday(a.date)] : [];
 /* Whether an appointment takes place on `day` (repeats follow the first date; several days only without repeat). */
 function occursOn(a, day) {
   if (!validIso(a.date) || day < a.date) return false;
-  if (day === a.date) return true;
-  if (!a.repeat) return validIso(a.dateTo) && day <= a.dateTo;
-  if (validIso(a.until) && day > a.until) return false;
-  const [, m, d] = a.date.split('-').map(Number), [, m2, d2] = day.split('-').map(Number);
-  if (a.repeat === 'weekly') return dayDiff(a.date, day) % 7 === 0;
-  if (a.repeat === 'monthly') return d === d2;
-  if (a.repeat === 'yearly') return d === d2 && m === m2;
+  if (!a.repeat) return day === a.date || (validIso(a.dateTo) && day <= a.dateTo);
+  if ((validIso(a.until) && day > a.until) || (a.skip || []).includes(day)) return false;
+  const n = apptEvery(a), [y, m, d] = a.date.split('-').map(Number), [y2, m2, d2] = day.split('-').map(Number);
+  if (a.repeat === 'daily') return dayDiff(a.date, day) % n === 0;
+  if (a.repeat === 'weekly') return apptDays(a).includes(weekday(day)) && (dayDiff(mondayOf(a.date), mondayOf(day)) / 7) % n === 0;
+  if (a.repeat === 'monthly') return d === d2 && ((y2 - y) * 12 + m2 - m) % n === 0;
+  if (a.repeat === 'yearly') return d === d2 && m === m2 && (y2 - y) % n === 0;
   return false;
 }
+/* The rule in words, e.g. "Every 2 weeks on Mon, Thu · until 31 Mar 2027". */
+function apptRule(a) {
+  if (!a.repeat) return '';
+  const n = apptEvery(a);
+  let s = n === 1 ? t('appt.rep.' + a.repeat) : t('appt.every.' + a.repeat, {n});
+  if (a.repeat === 'weekly') s += ' ' + t('appt.onDays', {days: apptDays(a).map(i => dayName(i, 'short')).join(', ')});
+  if (validIso(a.until)) s += ' · ' + t('appt.untilDate', {date: fmtDate(a.until, {day: 'numeric', month: 'short', year: 'numeric'})});
+  return s;
+}
+/* The selected appointment as {kind, id, day}: `day` is the occurrence clicked (for deleting or changing just that one). */
+const apptSel = el => ({kind: 'appt', id: el.dataset.appt, day: el.dataset.aday || (el.closest('[data-cday]') || {dataset: {}}).dataset.cday || calDay || ''});
 /* Time shown on a day: only on the first day of an appointment over several days. */
 const apptTime = (a, day) => a.time && (a.repeat || day === a.date) ? a.time + (a.end ? '–' + a.end : '') : '';
 const apptsOn = day => appts().filter(a => occursOn(a, day)).sort((a, b) => (apptTime(a, day) || '').localeCompare(apptTime(b, day) || ''));
 const schoolOn = day => settings.calSchool === false ? [] : plan.events.filter(e => e.type !== 'class' && e.date === day);
 const apptTitle = a => a.title || t('appt.untitled');
 const apptRow = (a, day) => { const c = a.color || APPT_COLOR;
-  return `<div class="row${sel && sel.kind === 'appt' && sel.id === a.id ? ' sel' : ''}" data-appt="${a.id}"><span class="chip" style="background:${c}22;color:${c}"><i style="background:${c}"></i>${esc(apptTime(a, day) || t('cal.allDay'))}</span>
-    <span class="grow">${esc(apptTitle(a))}</span>${a.place ? `<span class="meta">${esc(a.place)}</span>` : ''}${a.repeat ? `<span class="badge" title="${esc(t('appt.rep.' + a.repeat))}">↻</span>` : ''}</div>`; };
+  return `<div class="row${sel && sel.kind === 'appt' && sel.id === a.id ? ' sel' : ''}" data-appt="${a.id}" data-aday="${day}"><span class="chip" style="background:${c}22;color:${c}"><i style="background:${c}"></i>${esc(apptTime(a, day) || t('cal.allDay'))}</span>
+    <span class="grow">${esc(apptTitle(a))}</span>${a.place ? `<span class="meta">${esc(a.place)}</span>` : ''}${a.repeat ? `<span class="badge" title="${esc(apptRule(a))}">↻</span>` : ''}</div>`; };
 /* Everything on one day as rows (selected-day card, agenda). */
 const dayRows = day => [...apptsOn(day).map(a => apptRow(a, day)), ...schoolOn(day).map(e => eventRow(e, false)), ...calEventsOn(day).map(calRow)];
 function newAppt(date = calDay || today(), fields = {}) {
@@ -491,7 +507,7 @@ function calMonthView() {
   const cells = Array.from({length: weeks * 7}, (_, i) => {
     const day = addDays(start, i), hol = holidayOn(day);
     const items = [...apptsOn(day).map(a => { const c = a.color || APPT_COLOR, tm = apptTime(a, day);
-        return `<span class="ev appt${sel && sel.kind === 'appt' && sel.id === a.id ? ' on' : ''}" data-appt="${a.id}" style="border-left-color:${c}" title="${esc([apptTitle(a), tm, a.place].filter(Boolean).join(' · '))}">${tm ? `<small>${esc(a.time)}</small> ` : ''}${esc(apptTitle(a))}</span>`; }),
+        return `<span class="ev appt${sel && sel.kind === 'appt' && sel.id === a.id ? ' on' : ''}" data-appt="${a.id}" data-aday="${day}" style="border-left-color:${c}" title="${esc([apptTitle(a), tm, a.place, apptRule(a)].filter(Boolean).join(' · '))}">${tm ? `<small>${esc(a.time)}</small> ` : ''}${esc(apptTitle(a))}</span>`; }),
       ...schoolOn(day).map(e => { const s = subj(e.subject);
         return `<span class="ev ${e.type}${sel && sel.kind === 'event' && sel.id === e.id ? ' on' : ''}" data-event="${e.id}"${s ? ` style="border-left-color:${s.color}"` : ''} title="${esc([t('type.' + e.type), s && s.name, e.title, e.time].filter(Boolean).join(' · '))}">${e.time ? `<small>${esc(e.time)}</small> ` : ''}<b>${esc(t('type.' + e.type))}</b> ${esc(e.title || (s || {}).name || '')}</span>`; }),
       ...calEventsOn(day).map(e => `<span class="ev cal" style="border-left-color:${e.cal.color}" title="${esc([e.cal.name, e.title, e.time, e.location].filter(Boolean).join(' · '))}">${e.time ? `<small>${esc(e.time)}</small> ` : ''}${esc(e.title)}</span>`)];
@@ -1114,10 +1130,19 @@ function renderDetails() {
       ${field('appt.time', `<div class="two"><input type="time" data-f="time" value="${esc(a.time || '')}"><input type="time" data-f="end" value="${esc(a.end || '')}"></div><div class="meta">${esc(t('appt.timeHint'))}</div>`)}
       ${field('appt.place', `<input class="field-in" data-f="place" value="${esc(a.place || '')}">`)}
       ${field('appt.repeat', `<select data-f="repeat">${REPEATS.map(r => `<option value="${r}"${(a.repeat || '') === r ? ' selected' : ''}>${esc(t('appt.rep.' + (r || 'none')))}</option>`).join('')}</select>`)}
+      ${a.repeat ? field('appt.interval', `<div class="two"><input class="field-in" type="number" min="1" max="99" data-f="every" value="${apptEvery(a)}" style="max-width:72px"><span class="meta">${esc(t('appt.unit.' + a.repeat))}</span></div>`) : ''}
+      ${a.repeat === 'weekly' ? field('appt.weekdays', `<div class="seg appt-wd">${Array.from({length: 7}, (_, i) => `<button class="${apptDays(a).includes(i) ? 'active' : ''}" data-appt-wd="${i}" title="${esc(dayName(i))}">${esc(dayName(i, 'short'))}</button>`).join('')}</div>`) : ''}
       ${a.repeat ? field('appt.until', `<input type="date" data-f="until" value="${esc(a.until || '')}" min="${esc(a.date || '')}">`) : ''}
+      ${a.repeat ? `<div class="meta">↻ ${esc(apptRule(a))}</div>` : ''}
+      ${a.repeat && (a.skip || []).length ? field('appt.skipped', `<div class="sessions">${[...a.skip].sort().map(x => `<div class="sess"><span class="grow">${esc(fmtDate(x, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}))}</span><button class="btn-sm" data-appt-unskip="${x}" title="${esc(t('appt.restoreHint'))}">${esc(t('appt.restore'))}</button></div>`).join('')}</div>`) : ''}
       ${field('ui.color', `<div class="colors">${COLORS.map(c => `<button data-color="${c}" class="${c === (a.color || APPT_COLOR) ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>`)}
       ${field('ui.notes', `<textarea data-f="notes">${esc(a.notes || '')}</textarea>`)}
-      <p><button class="btn-sm danger-btn" data-act="deleteSel">${esc(t('a.delete'))}</button></p>`;
+      ${(() => { const od = a.repeat && validIso(sel.day) && occursOn(a, sel.day) ? sel.day : '';
+        if (!od) return `<p><button class="btn-sm danger-btn" data-act="deleteSel">${esc(t(a.repeat ? 'appt.delSeries' : 'a.delete'))}</button></p>`;
+        const dt = fmtDate(od, {weekday: 'short', day: 'numeric', month: 'short'});
+        return `<div class="sect">${esc(t('appt.thisOne', {date: dt}))}</div>
+          <p><button class="btn-sm" data-appt-detach="${od}" title="${esc(t('appt.detachHint'))}">${esc(t('appt.detach'))}</button> ${od > a.date ? `<button class="btn-sm" data-appt-split="${od}" title="${esc(t('appt.splitHint'))}">${esc(t('appt.split'))}</button>` : ''}</p>
+          <p><button class="btn-sm danger-btn" data-appt-skip="${od}">${esc(t('appt.delOne'))}</button> ${od > a.date ? `<button class="btn-sm danger-btn" data-appt-cut="${od}">${esc(t('appt.delFrom'))}</button> ` : ''}<button class="btn-sm danger-btn" data-act="deleteSel">${esc(t('appt.delSeries'))}</button></p>`; })()}`;
   } else if (sel.kind === 'grade') {
     const g = grades().find(y => y.id === sel.id); if (!g) return;
     const cfg = gradeCfg(), v = gradeValue(g.value);
@@ -1213,7 +1238,7 @@ view.addEventListener('click', e => {
     const add = e.target.closest('[data-appt-add]');
     if (add) { calDay = add.dataset.apptAdd; const a = newAppt(calDay); sel = {kind: 'appt', id: a.id}; showDetails(); setTimeout(() => { const f = document.querySelector('#details [data-f="title"]'); if (f) f.focus(); }, 0); return; }
     const ap = e.target.closest('[data-appt]');
-    if (ap) { const c = ap.closest('[data-cday]'); if (c) calDay = c.dataset.cday; sel = {kind: 'appt', id: ap.dataset.appt}; showDetails(); return; }
+    if (ap) { const c = ap.closest('[data-cday]'); if (c) calDay = c.dataset.cday; sel = apptSel(ap); showDetails(); return; }
     const ce = e.target.closest('[data-cday] [data-event]');
     if (ce) { calDay = ce.closest('[data-cday]').dataset.cday; sel = {kind: 'event', id: ce.dataset.event}; showDetails(); return; }
     const cd = e.target.closest('[data-cday]');
@@ -1236,7 +1261,7 @@ view.addEventListener('click', e => {
   if (gr) { sel = {kind: 'grade', id: gr.dataset.grade}; showDetails(); return; }
   const row = e.target.closest('[data-task],[data-event],[data-subject],[data-appt]');
   if (row && !e.target.closest('input')) {
-    sel = row.dataset.task ? {kind: 'task', id: row.dataset.task} : row.dataset.appt ? {kind: 'appt', id: row.dataset.appt} : row.dataset.event ? {kind: 'event', id: row.dataset.event} : {kind: 'subject', id: row.dataset.subject};
+    sel = row.dataset.task ? {kind: 'task', id: row.dataset.task} : row.dataset.appt ? apptSel(row) : row.dataset.event ? {kind: 'event', id: row.dataset.event} : {kind: 'subject', id: row.dataset.subject};
     showDetails();
   }
 });
@@ -1254,7 +1279,7 @@ $('#weekAhead').addEventListener('click', e => {
   const done = e.target.closest('[data-done]');
   if (done) { const x = plan.tasks.find(y => y.id === done.dataset.done); change(() => { x.done = done.checked; }); return; }
   const row = e.target.closest('[data-task],[data-event],[data-appt]');
-  if (row) { sel = row.dataset.task ? {kind: 'task', id: row.dataset.task} : row.dataset.appt ? {kind: 'appt', id: row.dataset.appt} : {kind: 'event', id: row.dataset.event}; settings.dockTab = 'details'; applySettings(); renderView(); }
+  if (row) { sel = row.dataset.task ? {kind: 'task', id: row.dataset.task} : row.dataset.appt ? apptSel(row) : {kind: 'event', id: row.dataset.event}; settings.dockTab = 'details'; applySettings(); renderView(); }
 });
 view.addEventListener('change', e => {
   if (e.target.matches('[data-gterm]')) { settings.gradeTerm = e.target.value; saveSettings(); renderView(); return; }
@@ -1410,9 +1435,10 @@ $('#details').addEventListener('change', e => {
     : sel.kind === 'grade' ? grades().find(x => x.id === sel.id) : sel.kind === 'appt' ? appts().find(x => x.id === sel.id) : sel.kind === 'deck' ? deckOf(sel.id) : subj(sel.id);
   if (!obj) return;
   const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-  change(() => { obj[f] = f === 'minutes' ? clamp(Math.round(+v) || 90, 5, 600) : f === 'weight' ? +v || 1 : f === 'prepMinutes' ? (+v > 0 ? Math.round(+v) : '') : typeof v === 'string' && f !== 'notes' ? v.trim() : v; });
+  change(() => { obj[f] = f === 'every' ? clamp(Math.round(+v) || 1, 1, 99) : f === 'minutes' ? clamp(Math.round(+v) || 90, 5, 600) : f === 'weight' ? +v || 1 : f === 'prepMinutes' ? (+v > 0 ? Math.round(+v) : '') : typeof v === 'string' && f !== 'notes' ? v.trim() : v; });
 });
 $('#details').addEventListener('click', e => {
+  if (sel && sel.kind === 'appt' && apptClick(e)) return;
   const a = e.target.closest('[data-assign]');
   if (a) {
     const {day, period} = sel, date = addDays(shownMonday(), day), l = lessonAt(day, period, date, false);
@@ -1493,6 +1519,38 @@ function setPick(l, date, id) {
     if (id) picks[date] = id; else delete picks[date];
     l.picks = picks;
   });
+}
+/* Clicks in the details of an appointment: weekdays of a weekly repeat, and one occurrence on its own
+   (delete just this one, delete from here on, change just this one, change from here on). */
+function apptClick(e) {
+  const a = appts().find(x => x.id === sel.id); if (!a) return false;
+  const b = e.target.closest('[data-appt-wd],[data-appt-skip],[data-appt-unskip],[data-appt-cut],[data-appt-detach],[data-appt-split]'); if (!b) return false;
+  const d = b.dataset;
+  if (d.apptWd != null) {
+    const i = +d.apptWd, set = new Set(apptDays(a));
+    if (set.has(i)) { if (set.size > 1) set.delete(i); } else set.add(i);
+    change(() => { a.days = [...set].sort(); });
+  } else if (d.apptSkip) {
+    change(() => { a.skip = [...new Set([...(a.skip || []), d.apptSkip])].sort(); });
+    toast(t('appt.deletedOne'));
+  } else if (d.apptUnskip) {
+    change(() => { a.skip = (a.skip || []).filter(x => x !== d.apptUnskip); if (!a.skip.length) delete a.skip; });
+  } else if (d.apptCut) {
+    change(() => { a.until = addDays(d.apptCut, -1); a.skip = (a.skip || []).filter(x => x < d.apptCut); });
+    sel = {kind: 'appt', id: a.id}; renderAll(); toast(t('appt.deletedFrom'));
+  } else if (d.apptDetach) {
+    const day = d.apptDetach, one = {...a, id: uid(), date: day, repeat: '', dateTo: '', series: a.id};
+    for (const k of ['until', 'every', 'days', 'skip']) delete one[k];
+    change(() => { a.skip = [...new Set([...(a.skip || []), day])].sort(); plan.appts = [...appts(), one]; });
+    sel = {kind: 'appt', id: one.id, day}; renderAll(); toast(t('appt.detached'));
+  } else if (d.apptSplit) {
+    const day = d.apptSplit, rest = {...a, id: uid(), date: day, skip: (a.skip || []).filter(x => x >= day)};
+    if (!rest.skip.length) delete rest.skip;
+    // The new series starts on an occurrence, so a repeat every n days / weeks / months keeps its rhythm.
+    change(() => { a.until = addDays(day, -1); a.skip = (a.skip || []).filter(x => x < day); plan.appts = [...appts(), rest]; });
+    sel = {kind: 'appt', id: rest.id, day}; renderAll(); toast(t('appt.splitDone'));
+  }
+  return true;
 }
 function deleteSel() {
   if (!sel) return;
@@ -2268,6 +2326,7 @@ view.addEventListener('drop', e => {
   e.preventDefault(); moveDeck(id, to.dataset.dropFolder);
 });
 $('#details').addEventListener('click', e => {
+  if (sel && sel.kind === 'appt' && apptClick(e)) return;
   const od = e.target.closest('[data-open-deck]');
   if (od) { openDeck(od.dataset.openDeck); return; }
   const nf = e.target.closest('[data-deck-for]'), ev = nf && eventOf(nf.dataset.deckFor);

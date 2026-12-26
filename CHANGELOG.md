@@ -7,6 +7,10 @@
 - The AI is called **Pavi** everywhere: "Send to Agent Studio" now asks for a task for Pavi (agentlink.js).
 - The AI is called **Pavi** in all texts ("Ask Pavi", "Pavi is making the practice test …", the card "Pavi" on Today,
   settings "Pavi (AI)"); which engine answers (Claude or ChatGPT) stays in the settings.
+- Calendar: **better repeating appointments** — repeat every day too, every n days / weeks / months / years, weekly
+  on chosen weekdays (e.g. Mon and Thu), and the rule in words („Every 2 weeks on Mon, Thu · until …“). Click one date
+  of a series to **delete only this one**, **delete from this one**, **change only this one** (taken out as a single
+  appointment) or **change from this one** (a new series from that date); skipped dates are listed and can be restored.
 
 ## 1.23.0 — 2026-12-12
 - New: **the layouts are now really built differently**, not just other corners: **Modern** has one bar for menu and
